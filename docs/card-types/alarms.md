@@ -57,21 +57,12 @@ These modes still track the alarm state so the card can react to the selected al
 
 Alarm cards can require a PIN for arming and disarming. The PIN is entered on the panel when the action is used.
 
-Use the PIN settings to match how you want the wall panel to behave:
+In **All Controls**, the PIN settings are directly below **Visible Actions** in **Modal Settings**.
 
 - Leave **PIN required for arming** on if you do not want accidental arm actions.
 - Leave **PIN required for disarming** on for panels in shared spaces.
 - Turn off the arming PIN only when quick arming is safe for that panel location.
-
-## Entry and Exit Delays
-
-When Home Assistant reports an arming or entry delay, All Controls shows a countdown and progress bar. On the **ESP32-P4 86 Panel**, optional delay sounds are available under **Settings > Voice & Sounds > Alarm Audio**:
-
-- **Alarm Delay Audio** — enables entry and exit beeps on the panel speaker. Off by default.
-- **TTS Announcements** — enables announcement events sent to Home Assistant while Voice Services is enabled.
-- **Entry Announcement / Exit Announcement** — set the announcement text when TTS Announcements is on.
-- **Beep Volume** — set the beep level from 5% to 100%.
-- **Faster Beeps During Final Seconds** — choose the final countdown window, from 0 to 60 seconds; 0 disables the faster beeps.
+- **Scramble PIN keypad** is off by default. Turn it on to shuffle the digits each time the alarm keypad opens. One-tap alarm cards have the same switch.
 
 ## How It Works on the Panel
 

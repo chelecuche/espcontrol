@@ -1,5 +1,7 @@
 #pragma once
 
+#include "lvgl_object_flags.h"
+
 // Shared lifecycle driver for Calendar, Clock, and World Clock runtime types.
 // Calendar binds to Home Assistant's date source; the local-time variants use
 // the central timezone update registry.
@@ -21,12 +23,12 @@ inline bool date_time_driver_setup_visual(
 
   if (palette.has_sensor_color) {
     lv_obj_set_style_bg_color(
-      slot.btn, lv_color_hex(palette.sensor_val),
+      slot.btn, lv_color_hex(palette.surface_sensor_val),
       static_cast<lv_style_selector_t>(LV_PART_MAIN) |
         static_cast<lv_style_selector_t>(LV_STATE_DEFAULT));
   }
-  lv_obj_add_flag(slot.icon_lbl, LV_OBJ_FLAG_HIDDEN);
-  lv_obj_clear_flag(slot.sensor_container, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(slot.icon_lbl, true);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(slot.sensor_container, false);
   const bool calendar =
     context.runtime.type == card_runtime::CardTypeId::CALENDAR;
   lv_label_set_display_text(slot.sensor_lbl, calendar ? "--" : "--:--");
@@ -57,7 +59,7 @@ inline bool date_time_driver_setup_visual(
 inline bool date_time_driver_attach_interaction(
     BtnSlot &slot, const ParsedCfg &, const Context &context) {
   if (!date_time_driver_matches(context)) return false;
-  lv_obj_clear_flag(slot.btn, LV_OBJ_FLAG_CLICKABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(slot.btn, false);
   return true;
 }
 
@@ -76,7 +78,8 @@ inline bool date_time_driver_large_layout(
     const Context &context, int row_span, int col_span) {
   if (context.runtime.type == card_runtime::CardTypeId::CLOCK) {
     return large_number_square_card_layout(row_span, col_span) ||
-           card_span_is_wide(row_span, col_span);
+           card_span_is_wide(row_span, col_span) ||
+           col_span > CARD_SIZE_WIDE_COL_SPAN;
   }
   return large_number_square_card_layout(row_span, col_span);
 }
@@ -106,14 +109,24 @@ inline bool date_time_driver_refresh_layout(
   const bool large_numbers = card_large_numbers_supported(config) &&
     !card_large_numbers_disabled(config) &&
     (large_layout || card_large_numbers_enabled(config));
-  if (!large_layout || !large_numbers || !display_large_sensor_font(display)) {
+  const bool explicitly_large_clock =
+    context.runtime.type == card_runtime::CardTypeId::CLOCK &&
+    card_large_numbers_enabled(config);
+  if ((!large_layout && !explicitly_large_clock) ||
+      !large_numbers || !display_large_sensor_font(display)) {
     return true;
   }
 
   apply_large_sensor_number_style(
     slot, display_large_sensor_font(display),
     display_large_sensor_unit_offset_percent(display));
-  if (card_span_is_wide(row_span, col_span)) {
+  if (context.runtime.type == card_runtime::CardTypeId::CLOCK &&
+      col_span > CARD_SIZE_WIDE_COL_SPAN) {
+    const lv_align_t align = cfg_option_token_present(config.options, "center_clock")
+      ? LV_ALIGN_CENTER
+      : LV_ALIGN_LEFT_MID;
+    apply_wide_large_date_time_card_layout(slot, align);
+  } else if (card_span_is_wide(row_span, col_span)) {
     const lv_align_t align =
       context.runtime.type == card_runtime::CardTypeId::CLOCK
         ? LV_ALIGN_LEFT_MID

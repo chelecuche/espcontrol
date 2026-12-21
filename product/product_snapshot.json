@@ -9,11 +9,11 @@
     "compatibilityFixtures": "product/v2/product_compatibility.json"
   },
   "summary": {
-    "deviceProfiles": 8,
-    "cardTypes": 43,
-    "entityNames": 107,
-    "icons": 359,
-    "structuralIcons": 22,
+    "deviceProfiles": 11,
+    "cardTypes": 46,
+    "entityNames": 119,
+    "icons": 505,
+    "structuralIcons": 28,
     "compatibilityFixtureGroups": 2
   },
   "deviceProfiles": {
@@ -64,42 +64,21 @@
           }
         },
         "topbar": {
-          "height": 3.2,
-          "padding": "0.39cqw",
-          "fontSize": 1.95
+          "padding": "0.39cqw"
         },
         "grid": {
-          "top": 4.4,
-          "compactTop": 0.49,
-          "left": 0.49,
-          "right": 0.49,
-          "bottom": 0.49,
-          "gap": 0.76,
           "fr": "1fr"
         },
         "btn": {
-          "radius": 0.78,
-          "padding": 1.37,
-          "iconSize": 4.69,
-          "labelSize": 1.8,
-          "coverArtTitleSize": 7.421875,
-          "coverArtArtistSize": 3.90625,
           "labelLines": 2,
           "labelLinesDouble": 3
-        },
-        "emptyCell": {
-          "radius": 0.78
         },
         "sensorBadge": {
           "top": 1,
           "right": 1,
           "fontSize": 1.6
         },
-        "subpageBadge": {
-          "bottom": 1,
-          "right": 1,
-          "fontSize": 2
-        }
+        "continuousCorners": true
       },
       "firmware": {
         "build": {
@@ -118,7 +97,8 @@
           "climateCardIcon": "font_icon_card",
           "subpageChevron": "font_icon_status",
           "climateOptionTitle": "font_text_body",
-          "climateOptionValue": "font_text_body"
+          "climateOptionValue": "font_text_body",
+          "smallText": "font_text_small"
         },
         "display": {
           "wrapTallLabels": true,
@@ -189,7 +169,7 @@
             "unit_font": "font_text_body",
             "sensor_value_font": "font_number_value",
             "padding": "16px",
-            "radius": "10px",
+            "radius": "32px",
             "main_page_card_gap": "\"10\"",
             "main_page_pad_top": "\"42\"",
             "main_page_compact_pad_top": "\"5\"",
@@ -201,14 +181,17 @@
             "screen_saver_clock_min_brightness": "\"1\"",
             "screen_saver_clock_default_brightness": "\"35\"",
             "screen_schedule_clock_min_brightness": "\"1\"",
-            "screen_schedule_clock_default_brightness": "\"10\""
+            "screen_schedule_clock_default_brightness": "\"10\"",
+            "card_curve_small_radius": "8px",
+            "card_curve_medium_radius": "20px",
+            "button_radius": "10px"
           },
           "deviceFontPackageKey": "fonts_device",
           "networkCoprocessor": true,
           "esp32C6FirmwareUpdate": true,
           "ethernetSelectable": true,
           "backlightPwmFrequency": {
-            "wifi": "1000Hz",
+            "wifi": "20000Hz",
             "ethernet": "20000Hz"
           },
           "apiOpenModalAction": true
@@ -265,42 +248,21 @@
           }
         },
         "topbar": {
-          "height": 3.2,
-          "padding": "0.39cqw",
-          "fontSize": 1.95
+          "padding": "0.39cqw"
         },
         "grid": {
-          "top": 4.4,
-          "compactTop": 0.49,
-          "left": 0.49,
-          "right": 0.49,
-          "bottom": 0.49,
-          "gap": 0.76,
           "fr": "1fr"
         },
         "btn": {
-          "radius": 0.78,
-          "padding": 1.37,
-          "iconSize": 4.69,
-          "labelSize": 1.8,
-          "coverArtTitleSize": 7.421875,
-          "coverArtArtistSize": 3.90625,
           "labelLines": 2,
           "labelLinesDouble": 3
-        },
-        "emptyCell": {
-          "radius": 0.78
         },
         "sensorBadge": {
           "top": 1,
           "right": 1,
           "fontSize": 1.6
         },
-        "subpageBadge": {
-          "bottom": 1,
-          "right": 1,
-          "fontSize": 2
-        }
+        "continuousCorners": true
       },
       "firmware": {
         "build": {
@@ -319,7 +281,8 @@
           "climateCardIcon": "font_icon_card",
           "subpageChevron": "font_icon_status",
           "climateOptionTitle": "font_text_body",
-          "climateOptionValue": "font_text_body"
+          "climateOptionValue": "font_text_body",
+          "smallText": "font_text_small"
         },
         "display": {
           "wrapTallLabels": true,
@@ -390,7 +353,7 @@
             "unit_font": "font_text_body",
             "sensor_value_font": "font_number_value",
             "padding": "16px",
-            "radius": "10px",
+            "radius": "32px",
             "main_page_card_gap": "\"10\"",
             "main_page_pad_top": "\"42\"",
             "main_page_compact_pad_top": "\"5\"",
@@ -402,14 +365,17 @@
             "screen_saver_clock_min_brightness": "\"1\"",
             "screen_saver_clock_default_brightness": "\"35\"",
             "screen_schedule_clock_min_brightness": "\"1\"",
-            "screen_schedule_clock_default_brightness": "\"10\""
+            "screen_schedule_clock_default_brightness": "\"10\"",
+            "card_curve_small_radius": "8px",
+            "card_curve_medium_radius": "20px",
+            "button_radius": "10px"
           },
           "deviceFontPackageKey": "fonts_device",
           "networkCoprocessor": true,
           "esp32C6FirmwareUpdate": true,
           "ethernetSelectable": true,
           "backlightPwmFrequency": {
-            "wifi": "1000Hz",
+            "wifi": "20000Hz",
             "ethernet": "20000Hz"
           },
           "apiOpenModalAction": true
@@ -465,42 +431,21 @@
           }
         },
         "topbar": {
-          "height": 6.45,
-          "padding": "1.2cqw 0.59cqw 0.59cqw",
-          "fontSize": 4.5
+          "padding": "2.9cqw 0.59cqw 0.9cqw"
         },
         "grid": {
-          "top": 8.58,
-          "compactTop": 1.5,
-          "left": 1.5,
-          "right": 1.5,
-          "bottom": 1.5,
-          "gap": 1.74,
           "fr": "1fr"
         },
         "btn": {
-          "radius": 1.18,
-          "padding": 2.73,
-          "iconSize": 14,
-          "labelSize": 5.5,
-          "coverArtTitleSize": 7.375,
-          "coverArtArtistSize": 5,
           "labelLines": 2,
           "labelLinesDouble": 3
-        },
-        "emptyCell": {
-          "radius": 1.18
         },
         "sensorBadge": {
           "top": 1.52,
           "right": 1.52,
           "fontSize": 3.22
         },
-        "subpageBadge": {
-          "bottom": 1.52,
-          "right": 1.52,
-          "fontSize": 4.03
-        }
+        "continuousCorners": true
       },
       "firmware": {
         "build": {
@@ -515,11 +460,13 @@
           "mediaCoverArtTitle": "font_cover_art_title",
           "mediaCoverArtArtist": "font_cover_art_artist",
           "volumeNumber": "font_number_value_large",
+          "volumeNumberCompact": "font_clock_display",
           "volumeLabel": "font_text_body",
           "climateCardIcon": "font_icon_card",
           "subpageChevron": "font_icon_status",
           "climateOptionTitle": "font_text_body",
-          "climateOptionValue": "font_text_body"
+          "climateOptionValue": "font_text_body",
+          "smallText": "font_text_small"
         },
         "display": {
           "modal": {
@@ -589,19 +536,201 @@
             "unit_font": "font_text_body",
             "sensor_value_font": "font_number_value",
             "padding": "21px",
-            "radius": "10px",
+            "radius": "32px",
             "main_page_card_gap": "\"14\"",
             "main_page_pad_top": "\"50\"",
             "main_page_compact_pad_top": "\"5\"",
             "clock_bar_item_gap": "\"96\"",
             "clock_bar_visual_gap": "\"12\"",
             "clock_font_size": "\"140\"",
+            "clock_date_font": "font_text_body",
             "clock_cx": "\"240\"",
             "clock_cy": "\"400\"",
             "screen_saver_clock_min_brightness": "\"1\"",
             "screen_saver_clock_default_brightness": "\"35\"",
             "screen_schedule_clock_min_brightness": "\"1\"",
-            "screen_schedule_clock_default_brightness": "\"10\""
+            "screen_schedule_clock_default_brightness": "\"10\"",
+            "button_radius": "10px",
+            "card_curve_small_radius": "8px",
+            "card_curve_medium_radius": "20px"
+          },
+          "deviceFontPackageKey": "fonts_lg",
+          "esp32C6FirmwareUpdate": true,
+          "apiOpenModalAction": true
+        }
+      },
+      "settings": {
+        "largeSensorUnitOffsetPercent": -10
+      }
+    },
+    "guition-esp32-p4-jc4880p443-v3": {
+      "slug": "guition-esp32-p4-jc4880p443-v3",
+      "slots": 6,
+      "capabilities": {
+        "imageSlots": 6
+      },
+      "public": {
+        "name": "Guition JC4880P443 V3 (production silicon)",
+        "docsPath": "/screens/jc4880p443-v3",
+        "screenSize": "4.3 inches",
+        "resolution": "480 x 800",
+        "orientation": "Portrait"
+      },
+      "layout": {
+        "cols": 2,
+        "rows": 3,
+        "firmwareGrid": "3x2",
+        "portraitCols": 3
+      },
+      "rotation": {
+        "enabled": true,
+        "options": [
+          "0",
+          "90",
+          "180",
+          "270"
+        ],
+        "displayOffset": 180
+      },
+      "internalRelays": [],
+      "web": {
+        "dragMode": "displace",
+        "dragAnimation": true,
+        "screen": {
+          "width": "44%",
+          "aspect": "480/800"
+        },
+        "portrait": {
+          "cols": 3,
+          "rows": 2,
+          "screen": {
+            "width": "74%",
+            "aspect": "800/480"
+          }
+        },
+        "topbar": {
+          "padding": "2.9cqw 0.59cqw 0.9cqw"
+        },
+        "grid": {
+          "fr": "1fr"
+        },
+        "btn": {
+          "labelLines": 2,
+          "labelLinesDouble": 3
+        },
+        "sensorBadge": {
+          "top": 1.52,
+          "right": 1.52,
+          "fontSize": 3.22
+        },
+        "continuousCorners": true
+      },
+      "firmware": {
+        "build": {
+          "chip": "ESP32-P4"
+        },
+        "fonts": {
+          "icon": "font_icon_main",
+          "sensor": "font_number_value",
+          "largeSensor": "font_number_value_large",
+          "mediaTitle": "font_text_title",
+          "mediaControlTitle": "font_cover_art_title",
+          "mediaCoverArtTitle": "font_cover_art_title",
+          "mediaCoverArtArtist": "font_cover_art_artist",
+          "volumeNumber": "font_number_value_large",
+          "volumeNumberCompact": "font_clock_display",
+          "volumeLabel": "font_text_body",
+          "climateCardIcon": "font_icon_card",
+          "subpageChevron": "font_icon_status",
+          "climateOptionTitle": "font_text_body",
+          "climateOptionValue": "font_text_body",
+          "smallText": "font_text_small"
+        },
+        "display": {
+          "modal": {
+            "layoutFamily": "compact-portrait",
+            "density": "compact",
+            "memoryTier": "standard",
+            "baseTouchTarget": 46
+          },
+          "wrapTallLabels": false,
+          "refreshRebuildsSubpages": true,
+          "subpageChevronX": 3,
+          "subpageChevronY": -2,
+          "subpageChevronTextWidthPercent": 96,
+          "coverArt": {
+            "cover_art_size": "480",
+            "cover_art_decode_size": "480",
+            "cover_art_x": "0",
+            "cover_art_y": "0",
+            "cover_art_accent_x": "0",
+            "cover_art_accent_y": "480",
+            "cover_art_accent_width": "480",
+            "cover_art_accent_height": "320",
+            "cover_art_accent_bg_opa": "100%",
+            "cover_art_accent_opa": "100%",
+            "cover_art_panel_x": "24",
+            "cover_art_panel_y": "514",
+            "cover_art_panel_width": "432",
+            "cover_art_panel_height": "262",
+            "cover_art_panel_pad_top": "0",
+            "cover_art_panel_pad_bottom": "0",
+            "cover_art_panel_pad_left": "0",
+            "cover_art_panel_pad_right": "0",
+            "cover_art_panel_pad_row": "0",
+            "cover_art_title_font": "font_cover_art_title",
+            "cover_art_title_max_height": "130",
+            "cover_art_title_line_space": "0",
+            "cover_art_artist_font": "font_cover_art_artist",
+            "cover_art_artist_pad_top": "10",
+            "cover_art_artist_long_mode": "dot",
+            "cover_art_time_font": "font_cover_art_time",
+            "cover_art_time_pad_top": "14",
+            "cover_art_progress_width": "480",
+            "cover_art_progress_height": "4",
+            "cover_art_text_color": "0xFFFFFF",
+            "cover_art_square_overlay": "false",
+            "cover_art_live_image_updates": "false"
+          }
+        },
+        "package": {
+          "firmwareVersion": "dev",
+          "substitutions": {
+            "screen_width": "\"480\"",
+            "screen_height": "\"800\"",
+            "content_width": "\"440\"",
+            "setup_icon_font_id": "font_icon_main",
+            "setup_title_font_id": "font_text_title",
+            "setup_body_font_id": "font_text_body",
+            "setup_pad_row": "\"20\"",
+            "setup_loading_pad_row": "\"40\"",
+            "setup_action_button_width": "\"200\"",
+            "setup_action_button_height": "\"56\"",
+            "setup_action_button_radius": "\"12\"",
+            "icon_font": "font_icon_main",
+            "subpage_chevron_font": "font_icon_status",
+            "label_font": "font_text_body",
+            "media_title_font": "font_text_title",
+            "unit_font": "font_text_body",
+            "sensor_value_font": "font_number_value",
+            "padding": "21px",
+            "radius": "32px",
+            "main_page_card_gap": "\"14\"",
+            "main_page_pad_top": "\"50\"",
+            "main_page_compact_pad_top": "\"5\"",
+            "clock_bar_item_gap": "\"96\"",
+            "clock_bar_visual_gap": "\"12\"",
+            "clock_font_size": "\"140\"",
+            "clock_date_font": "font_text_body",
+            "clock_cx": "\"240\"",
+            "clock_cy": "\"400\"",
+            "screen_saver_clock_min_brightness": "\"1\"",
+            "screen_saver_clock_default_brightness": "\"35\"",
+            "screen_schedule_clock_min_brightness": "\"1\"",
+            "screen_schedule_clock_default_brightness": "\"10\"",
+            "button_radius": "10px",
+            "card_curve_small_radius": "8px",
+            "card_curve_medium_radius": "20px"
           },
           "deviceFontPackageKey": "fonts_lg",
           "esp32C6FirmwareUpdate": true,
@@ -658,42 +787,21 @@
           }
         },
         "topbar": {
-          "height": 3.59,
-          "padding": "0.47cqw",
-          "fontSize": 1.72
+          "padding": "0.47cqw"
         },
         "grid": {
-          "top": 4.7,
-          "compactTop": 0.39,
-          "left": 0.39,
-          "right": 0.39,
-          "bottom": 0.39,
-          "gap": 0.76,
           "fr": "1fr"
         },
         "btn": {
-          "radius": 0.86,
-          "padding": 1.41,
-          "iconSize": 4.1,
-          "labelSize": 1.88,
-          "coverArtTitleSize": 6.875,
-          "coverArtArtistSize": 3.125,
           "labelLines": 2,
           "labelLinesDouble": 3
-        },
-        "emptyCell": {
-          "radius": 0.86
         },
         "sensorBadge": {
           "top": 0.86,
           "right": 0.86,
           "fontSize": 1.41
         },
-        "subpageBadge": {
-          "bottom": 0.86,
-          "right": 0.86,
-          "fontSize": 1.56
-        }
+        "continuousCorners": true
       },
       "firmware": {
         "build": {
@@ -712,7 +820,8 @@
           "climateCardIcon": "font_icon_card",
           "subpageChevron": "font_icon_status",
           "climateOptionTitle": "font_text_body",
-          "climateOptionValue": "font_text_body"
+          "climateOptionValue": "font_text_body",
+          "smallText": "font_text_small"
         },
         "display": {
           "wrapTallLabels": true,
@@ -781,7 +890,8 @@
             "unit_font": "font_text_body",
             "sensor_value_font": "font_number_value",
             "padding": "18px",
-            "radius": "11px",
+            "radius": "22px",
+            "card_curve_large_radius": "32px",
             "main_page_card_gap": "\"10\"",
             "main_page_pad_top": "\"46\"",
             "main_page_compact_pad_top": "\"5\"",
@@ -793,7 +903,8 @@
             "screen_saver_clock_min_brightness": "\"1\"",
             "screen_saver_clock_default_brightness": "\"35\"",
             "screen_schedule_clock_min_brightness": "\"1\"",
-            "screen_schedule_clock_default_brightness": "\"10\""
+            "screen_schedule_clock_default_brightness": "\"10\"",
+            "button_radius": "11px"
           },
           "deviceFontPackageKey": "fonts_device",
           "esp32C6FirmwareUpdate": true,
@@ -853,42 +964,21 @@
           }
         },
         "topbar": {
-          "height": 3.59,
-          "padding": "0.47cqw",
-          "fontSize": 1.72
+          "padding": "0.47cqw"
         },
         "grid": {
-          "top": 4.7,
-          "compactTop": 0.39,
-          "left": 0.39,
-          "right": 0.39,
-          "bottom": 0.39,
-          "gap": 0.76,
           "fr": "1fr"
         },
         "btn": {
-          "radius": 0.86,
-          "padding": 1.41,
-          "iconSize": 4.1,
-          "labelSize": 1.88,
-          "coverArtTitleSize": 6.875,
-          "coverArtArtistSize": 3.125,
           "labelLines": 2,
           "labelLinesDouble": 3
-        },
-        "emptyCell": {
-          "radius": 0.86
         },
         "sensorBadge": {
           "top": 0.86,
           "right": 0.86,
           "fontSize": 1.41
         },
-        "subpageBadge": {
-          "bottom": 0.86,
-          "right": 0.86,
-          "fontSize": 1.56
-        }
+        "continuousCorners": true
       },
       "firmware": {
         "build": {
@@ -907,7 +997,8 @@
           "climateCardIcon": "font_icon_card",
           "subpageChevron": "font_icon_status",
           "climateOptionTitle": "font_text_body",
-          "climateOptionValue": "font_text_body"
+          "climateOptionValue": "font_text_body",
+          "smallText": "font_text_small"
         },
         "display": {
           "wrapTallLabels": true,
@@ -976,7 +1067,8 @@
             "unit_font": "font_text_body",
             "sensor_value_font": "font_number_value",
             "padding": "18px",
-            "radius": "11px",
+            "radius": "22px",
+            "card_curve_large_radius": "32px",
             "main_page_card_gap": "\"10\"",
             "main_page_pad_top": "\"46\"",
             "main_page_compact_pad_top": "\"5\"",
@@ -988,7 +1080,8 @@
             "screen_saver_clock_min_brightness": "\"1\"",
             "screen_saver_clock_default_brightness": "\"35\"",
             "screen_schedule_clock_min_brightness": "\"1\"",
-            "screen_schedule_clock_default_brightness": "\"10\""
+            "screen_schedule_clock_default_brightness": "\"10\"",
+            "button_radius": "11px"
           },
           "deviceFontPackageKey": "fonts_device",
           "esp32C6FirmwareUpdate": true,
@@ -1016,7 +1109,8 @@
         "cols": 5,
         "rows": 4,
         "firmwareGrid": "5x4",
-        "portraitCols": 4
+        "portraitCols": 3,
+        "portraitSlots": 18
       },
       "rotation": {
         "enabled": true,
@@ -1037,50 +1131,30 @@
           "aspect": "1280/800"
         },
         "portrait": {
-          "cols": 4,
-          "rows": 5,
+          "cols": 3,
+          "rows": 6,
           "screen": {
             "width": "63%",
             "aspect": "800/1280"
-          }
+          },
+          "slots": 18
         },
         "topbar": {
-          "height": 3.59,
-          "padding": "0.47cqw",
-          "fontSize": 1.72
+          "padding": "0.47cqw"
         },
         "grid": {
-          "top": 4.7,
-          "compactTop": 0.39,
-          "left": 0.39,
-          "right": 0.39,
-          "bottom": 0.39,
-          "gap": 0.76,
           "fr": "1fr"
         },
         "btn": {
-          "radius": 0.86,
-          "padding": 1.41,
-          "iconSize": 4.1,
-          "labelSize": 1.88,
-          "coverArtTitleSize": 6.875,
-          "coverArtArtistSize": 3.125,
           "labelLines": 2,
           "labelLinesDouble": 3
-        },
-        "emptyCell": {
-          "radius": 0.86
         },
         "sensorBadge": {
           "top": 0.86,
           "right": 0.86,
           "fontSize": 1.41
         },
-        "subpageBadge": {
-          "bottom": 0.86,
-          "right": 0.86,
-          "fontSize": 1.56
-        }
+        "continuousCorners": true
       },
       "firmware": {
         "build": {
@@ -1099,7 +1173,8 @@
           "climateCardIcon": "font_icon_card",
           "subpageChevron": "font_icon_status",
           "climateOptionTitle": "font_text_body",
-          "climateOptionValue": "font_text_body"
+          "climateOptionValue": "font_text_body",
+          "smallText": "font_text_small"
         },
         "display": {
           "wrapTallLabels": true,
@@ -1168,7 +1243,8 @@
             "unit_font": "font_text_body",
             "sensor_value_font": "font_number_value",
             "padding": "18px",
-            "radius": "11px",
+            "radius": "22px",
+            "card_curve_large_radius": "32px",
             "main_page_card_gap": "\"10\"",
             "main_page_pad_top": "\"46\"",
             "main_page_compact_pad_top": "\"5\"",
@@ -1180,7 +1256,8 @@
             "screen_saver_clock_min_brightness": "\"1\"",
             "screen_saver_clock_default_brightness": "\"35\"",
             "screen_schedule_clock_min_brightness": "\"1\"",
-            "screen_schedule_clock_default_brightness": "\"10\""
+            "screen_schedule_clock_default_brightness": "\"10\"",
+            "button_radius": "11px"
           },
           "deviceFontPackageKey": "fonts_device",
           "esp32C6FirmwareUpdate": true,
@@ -1237,42 +1314,21 @@
           "aspect": "1/1"
         },
         "topbar": {
-          "height": 8.0,
-          "padding": "1.25cqw 0.83cqw 0.83cqw",
-          "fontSize": 3.75
+          "padding": "1.25cqw 0.83cqw 0.83cqw"
         },
         "grid": {
-          "top": 8.33,
-          "compactTop": 0.83,
-          "left": 1.04,
-          "right": 1.04,
-          "bottom": 0.83,
-          "gap": 1.39,
           "fr": "1fr"
         },
         "btn": {
-          "radius": 1.67,
-          "padding": 2.92,
-          "iconSize": 9.58,
-          "labelSize": 3.96,
-          "coverArtTitleSize": 14.583333,
-          "coverArtArtistSize": 8.333333,
           "labelLines": 2,
           "labelLinesDouble": 3
-        },
-        "emptyCell": {
-          "radius": 1.67
         },
         "sensorBadge": {
           "top": 2.08,
           "right": 2.08,
           "fontSize": 3.33
         },
-        "subpageBadge": {
-          "bottom": 2.08,
-          "right": 2.08,
-          "fontSize": 4
-        }
+        "continuousCorners": true
       },
       "firmware": {
         "build": {
@@ -1291,7 +1347,8 @@
           "climateCardIcon": "font_icon_card",
           "subpageChevron": "font_icon_status",
           "climateOptionTitle": "font_text_body",
-          "climateOptionValue": "font_text_body"
+          "climateOptionValue": "font_text_body",
+          "smallText": "font_text_small"
         },
         "display": {
           "modal": {
@@ -1358,7 +1415,7 @@
             "unit_font": "font_text_body",
             "sensor_value_font": "font_number_value",
             "padding": "21px",
-            "radius": "12px",
+            "radius": "35px",
             "main_page_card_gap": "\"15\"",
             "main_page_pad_top": "\"60\"",
             "main_page_compact_pad_top": "\"6\"",
@@ -1371,22 +1428,198 @@
             "screen_saver_clock_default_brightness": "\"35\"",
             "screen_schedule_clock_min_brightness": "\"1\"",
             "screen_schedule_clock_default_brightness": "\"10\"",
-            "voice_wake_chime_file": "\"https://raw.githubusercontent.com/jtenniswood/espcontrol/main/devices/esp32-p4-86/device/voice_wake_chime.flac\"",
-            "voice_timer_alert_file": "\"https://raw.githubusercontent.com/jtenniswood/espcontrol/main/devices/esp32-p4-86/device/voice_timer_alert.flac\"",
-            "voice_stt_failure_chime_file": "\"https://raw.githubusercontent.com/jtenniswood/espcontrol/main/devices/esp32-p4-86/device/voice_stt_failure_chime.flac\"",
-            "alarm_delay_entry_beep_file": "\"https://raw.githubusercontent.com/jtenniswood/espcontrol/30ea813b1e2d4008b019c30862dce478d238a697/devices/esp32-p4-86/device/alarm_delay_entry_beep.flac\"",
-            "alarm_delay_exit_beep_file": "\"https://raw.githubusercontent.com/jtenniswood/espcontrol/30ea813b1e2d4008b019c30862dce478d238a697/devices/esp32-p4-86/device/alarm_delay_exit_beep.flac\""
+            "speaker_amplifier_pin": "\"GPIO53\"",
+            "button_radius": "12px"
           },
           "deviceFontPackageKey": "fonts_device",
           "touchscreenPackage": true,
-          "localVoiceServices": true,
-          "alarmDelayAudio": true,
           "networkCoprocessor": true,
           "esp32C6FirmwareUpdate": true,
           "ethernetSelectable": true,
           "extraPackages": {
-            "voice_assistant": "!include device/voice_assistant.yaml",
-            "physical_volume_button": "!include device/physical_volume_button${network_package_suffix}.yaml"
+            "speaker_output": "!include ../../common/device/speaker_output_p4.yaml"
+          },
+          "backlightPwmFrequency": {
+            "wifi": "100Hz",
+            "ethernet": "20000Hz"
+          },
+          "apiOpenModalAction": true
+        }
+      },
+      "settings": {
+        "largeSensorUnitOffsetPercent": -10
+      }
+    },
+    "esp32-p4-86-v3": {
+      "slug": "esp32-p4-86-v3",
+      "slots": 9,
+      "capabilities": {
+        "imageSlots": 6
+      },
+      "public": {
+        "name": "ESP32-P4 86 Panel V3",
+        "docsPath": "/screens/p4-86-v3",
+        "screenSize": "4 inches",
+        "resolution": "720 x 720",
+        "orientation": "Square"
+      },
+      "layout": {
+        "cols": 3,
+        "rows": 3,
+        "firmwareGrid": "3x3"
+      },
+      "rotation": {
+        "enabled": true,
+        "options": [
+          "0",
+          "90",
+          "180",
+          "270"
+        ]
+      },
+      "internalRelays": [
+        {
+          "key": "relay_1",
+          "label": "Relay 1"
+        },
+        {
+          "key": "relay_2",
+          "label": "Relay 2"
+        }
+      ],
+      "web": {
+        "coverArtSquareOverlay": true,
+        "dragMode": "displace",
+        "dragAnimation": true,
+        "screen": {
+          "width": "55%",
+          "aspect": "1/1"
+        },
+        "topbar": {
+          "padding": "1.25cqw 0.83cqw 0.83cqw"
+        },
+        "grid": {
+          "fr": "1fr"
+        },
+        "btn": {
+          "labelLines": 2,
+          "labelLinesDouble": 3
+        },
+        "sensorBadge": {
+          "top": 2.08,
+          "right": 2.08,
+          "fontSize": 3.33
+        },
+        "continuousCorners": true
+      },
+      "firmware": {
+        "build": {
+          "chip": "ESP32-P4"
+        },
+        "fonts": {
+          "icon": "font_icon_main",
+          "sensor": "font_number_value",
+          "largeSensor": "font_number_value_large",
+          "mediaTitle": "font_text_title",
+          "mediaControlTitle": "font_media_control_title",
+          "mediaCoverArtTitle": "font_cover_art_title",
+          "mediaCoverArtArtist": "font_cover_art_artist",
+          "volumeNumber": "font_number_value_large",
+          "volumeLabel": "font_text_body",
+          "climateCardIcon": "font_icon_card",
+          "subpageChevron": "font_icon_status",
+          "climateOptionTitle": "font_text_body",
+          "climateOptionValue": "font_text_body",
+          "smallText": "font_text_small"
+        },
+        "display": {
+          "modal": {
+            "layoutFamily": "large-square",
+            "density": "comfortable",
+            "memoryTier": "standard",
+            "baseTouchTarget": 69
+          },
+          "wrapTallLabels": false,
+          "refreshRebuildsSubpages": true,
+          "coverArt": {
+            "cover_art_size": "720",
+            "cover_art_decode_size": "720",
+            "cover_art_x": "0",
+            "cover_art_y": "0",
+            "cover_art_accent_x": "0",
+            "cover_art_accent_y": "0",
+            "cover_art_accent_width": "720",
+            "cover_art_accent_height": "720",
+            "cover_art_accent_bg_opa": "80%",
+            "cover_art_accent_opa": "80%",
+            "cover_art_panel_x": "0",
+            "cover_art_panel_y": "0",
+            "cover_art_panel_width": "720",
+            "cover_art_panel_height": "720",
+            "cover_art_panel_pad_top": "36",
+            "cover_art_panel_pad_bottom": "24",
+            "cover_art_panel_pad_left": "36",
+            "cover_art_panel_pad_right": "36",
+            "cover_art_panel_pad_row": "0",
+            "cover_art_title_font": "font_cover_art_title",
+            "cover_art_title_max_height": "495",
+            "cover_art_title_line_space": "0",
+            "cover_art_artist_font": "font_cover_art_artist",
+            "cover_art_artist_pad_top": "9",
+            "cover_art_artist_long_mode": "dot",
+            "cover_art_time_font": "font_cover_art_time",
+            "cover_art_time_pad_top": "18",
+            "cover_art_progress_width": "720",
+            "cover_art_progress_height": "4",
+            "cover_art_text_color": "0xFFFFFF",
+            "cover_art_square_overlay": "true",
+            "cover_art_live_image_updates": "false"
+          }
+        },
+        "package": {
+          "firmwareVersion": "dev",
+          "substitutions": {
+            "screen_width": "\"720\"",
+            "screen_height": "\"720\"",
+            "content_width": "\"570\"",
+            "setup_icon_font_id": "font_icon_main",
+            "setup_title_font_id": "font_text_title",
+            "setup_body_font_id": "font_text_body",
+            "setup_pad_row": "\"30\"",
+            "setup_loading_pad_row": "\"60\"",
+            "setup_action_button_width": "\"300\"",
+            "setup_action_button_height": "\"84\"",
+            "setup_action_button_radius": "\"18\"",
+            "icon_font": "font_icon_main",
+            "subpage_chevron_font": "font_icon_status",
+            "label_font": "font_text_body",
+            "media_title_font": "font_text_title",
+            "unit_font": "font_text_body",
+            "sensor_value_font": "font_number_value",
+            "padding": "21px",
+            "radius": "35px",
+            "main_page_card_gap": "\"15\"",
+            "main_page_pad_top": "\"60\"",
+            "main_page_compact_pad_top": "\"6\"",
+            "clock_bar_item_gap": "\"96\"",
+            "clock_bar_visual_gap": "\"12\"",
+            "clock_font_size": "\"170\"",
+            "clock_cx": "\"360\"",
+            "clock_cy": "\"360\"",
+            "screen_saver_clock_min_brightness": "\"1\"",
+            "screen_saver_clock_default_brightness": "\"35\"",
+            "screen_schedule_clock_min_brightness": "\"1\"",
+            "screen_schedule_clock_default_brightness": "\"10\"",
+            "speaker_amplifier_pin": "\"GPIO53\"",
+            "button_radius": "12px"
+          },
+          "deviceFontPackageKey": "fonts_device",
+          "touchscreenPackage": true,
+          "networkCoprocessor": true,
+          "esp32C6FirmwareUpdate": true,
+          "ethernetSelectable": true,
+          "extraPackages": {
+            "speaker_output": "!include ../../common/device/speaker_output_p4.yaml"
           },
           "backlightPwmFrequency": {
             "wifi": "100Hz",
@@ -1446,51 +1679,26 @@
         "coverArtSquareOverlay": true,
         "dragMode": "displace",
         "dragAnimation": true,
-        "disabledCardTypes": [
-          "weather_forecast"
-        ],
         "screen": {
           "width": "55%",
           "aspect": "1/1"
         },
         "topbar": {
-          "height": 8.0,
-          "padding": "1.25cqw 0.83cqw 0.83cqw",
-          "fontSize": 3.75
+          "padding": "1.25cqw 0.83cqw 0.83cqw"
         },
         "grid": {
-          "top": 8.33,
-          "compactTop": 0.83,
-          "left": 1.04,
-          "right": 1.04,
-          "bottom": 0.83,
-          "gap": 1.39,
           "fr": "1fr"
         },
         "btn": {
-          "radius": 1.67,
-          "padding": 2.92,
-          "iconSize": 9.58,
-          "labelSize": 4.583333,
-          "mediaTitleSize": 7.083333,
-          "coverArtTitleSize": 14.583333,
-          "coverArtArtistSize": 8.333333,
           "labelLines": 2,
           "labelLinesDouble": 3
-        },
-        "emptyCell": {
-          "radius": 1.67
         },
         "sensorBadge": {
           "top": 2.08,
           "right": 2.08,
           "fontSize": 3.33
         },
-        "subpageBadge": {
-          "bottom": 2.08,
-          "right": 2.08,
-          "fontSize": 4
-        }
+        "continuousCorners": true
       },
       "firmware": {
         "build": {
@@ -1509,7 +1717,8 @@
           "climateCardIcon": "font_icon_card",
           "subpageChevron": "font_icon_status",
           "climateOptionTitle": "font_text_body",
-          "climateOptionValue": "font_text_body"
+          "climateOptionValue": "font_text_body",
+          "smallText": "font_text_small"
         },
         "display": {
           "modal": {
@@ -1580,7 +1789,7 @@
             "unit_font": "font_text_body",
             "sensor_value_font": "font_number_value",
             "padding": "14px",
-            "radius": "8px",
+            "radius": "26px",
             "main_page_card_gap": "\"10\"",
             "main_page_pad_top": "\"40\"",
             "main_page_compact_pad_top": "\"4\"",
@@ -1592,10 +1801,197 @@
             "screen_saver_clock_min_brightness": "\"1\"",
             "screen_saver_clock_default_brightness": "\"35\"",
             "screen_schedule_clock_min_brightness": "\"1\"",
-            "screen_schedule_clock_default_brightness": "\"10\""
+            "screen_schedule_clock_default_brightness": "\"10\"",
+            "card_curve_small_radius": "16px",
+            "card_curve_medium_radius": "21px",
+            "button_radius": "8px"
           },
           "deviceFontPackageKey": "fonts_device",
           "apiNavigateAction": true,
+          "apiOpenModalAction": true
+        }
+      },
+      "settings": {
+        "largeSensorUnitOffsetPercent": -10
+      }
+    },
+    "guition-esp32-p4-jc1060p470-v3": {
+      "slug": "guition-esp32-p4-jc1060p470-v3",
+      "slots": 15,
+      "capabilities": {
+        "imageSlots": 6
+      },
+      "public": {
+        "name": "Guition JC1060P470 V3 (production silicon)",
+        "docsPath": "/screens/jc1060p470-v3",
+        "screenSize": "7 inches",
+        "resolution": "1024 x 600",
+        "orientation": "Landscape"
+      },
+      "layout": {
+        "cols": 5,
+        "rows": 3,
+        "firmwareGrid": "3x5",
+        "portraitCols": 3
+      },
+      "rotation": {
+        "enabled": true,
+        "options": [
+          "0",
+          "90",
+          "180",
+          "270"
+        ],
+        "displayOffset": 180,
+        "rotateWidthCompensation": true
+      },
+      "internalRelays": [],
+      "web": {
+        "dragMode": "swap",
+        "dragAnimation": true,
+        "screen": {
+          "width": "100%",
+          "aspect": "1024/600"
+        },
+        "portrait": {
+          "cols": 3,
+          "rows": 5,
+          "screen": {
+            "width": "59%",
+            "aspect": "600/1024"
+          }
+        },
+        "topbar": {
+          "padding": "0.39cqw"
+        },
+        "grid": {
+          "fr": "1fr"
+        },
+        "btn": {
+          "labelLines": 2,
+          "labelLinesDouble": 3
+        },
+        "sensorBadge": {
+          "top": 1,
+          "right": 1,
+          "fontSize": 1.6
+        },
+        "continuousCorners": true
+      },
+      "firmware": {
+        "build": {
+          "chip": "ESP32-P4"
+        },
+        "fonts": {
+          "icon": "font_icon_main",
+          "sensor": "font_number_value",
+          "largeSensor": "font_number_value_large",
+          "mediaTitle": "font_text_title",
+          "mediaControlTitle": "font_cover_art_title",
+          "mediaCoverArtTitle": "font_cover_art_title",
+          "mediaCoverArtArtist": "font_cover_art_artist",
+          "volumeNumber": "font_number_value_large",
+          "volumeLabel": "font_text_large",
+          "climateCardIcon": "font_icon_card",
+          "subpageChevron": "font_icon_status",
+          "climateOptionTitle": "font_text_body",
+          "climateOptionValue": "font_text_body",
+          "smallText": "font_text_small"
+        },
+        "display": {
+          "wrapTallLabels": true,
+          "widthCompensationPercent": 95,
+          "textWidthCompensationPercent": 100,
+          "volumeWidthCompensationPercent": 95,
+          "refreshRebuildsSubpages": true,
+          "mediaArtworkWidthCompensationPercent": 98,
+          "modal": {
+            "layoutFamily": "wide-landscape",
+            "density": "comfortable",
+            "memoryTier": "standard",
+            "baseTouchTarget": 57
+          },
+          "coverArt": {
+            "cover_art_size": "600",
+            "cover_art_decode_size": "600",
+            "cover_art_x": "0",
+            "cover_art_y": "0",
+            "cover_art_accent_x": "585",
+            "cover_art_accent_y": "0",
+            "cover_art_accent_width": "439",
+            "cover_art_accent_height": "600",
+            "cover_art_accent_bg_opa": "100%",
+            "cover_art_accent_opa": "100%",
+            "cover_art_panel_x": "615",
+            "cover_art_panel_y": "34",
+            "cover_art_panel_width": "377",
+            "cover_art_panel_height": "430",
+            "cover_art_panel_pad_top": "0",
+            "cover_art_panel_pad_bottom": "0",
+            "cover_art_panel_pad_left": "0",
+            "cover_art_panel_pad_right": "0",
+            "cover_art_panel_pad_row": "0",
+            "cover_art_title_font": "font_cover_art_title",
+            "cover_art_title_max_height": "260",
+            "cover_art_title_line_space": "-8",
+            "cover_art_artist_font": "font_cover_art_artist",
+            "cover_art_artist_pad_top": "10",
+            "cover_art_artist_long_mode": "dot",
+            "cover_art_time_font": "font_cover_art_time",
+            "cover_art_time_pad_top": "14",
+            "cover_art_progress_width": "1024",
+            "cover_art_progress_height": "4",
+            "cover_art_text_color": "0xFFFFFF",
+            "cover_art_square_overlay": "false",
+            "cover_art_live_image_updates": "false"
+          }
+        },
+        "package": {
+          "firmwareVersion": "dev",
+          "substitutions": {
+            "screen_width": "\"1024\"",
+            "screen_height": "\"600\"",
+            "content_width": "\"550\"",
+            "setup_icon_font_id": "font_icon_main",
+            "setup_title_font_id": "font_text_title",
+            "setup_body_font_id": "font_text_body",
+            "setup_pad_row": "\"20\"",
+            "setup_loading_pad_row": "\"40\"",
+            "setup_action_button_width": "\"200\"",
+            "setup_action_button_height": "\"56\"",
+            "setup_action_button_radius": "\"12\"",
+            "icon_font": "font_icon_main",
+            "subpage_chevron_font": "font_icon_status",
+            "label_font": "font_text_body",
+            "media_title_font": "font_text_title",
+            "unit_font": "font_text_body",
+            "sensor_value_font": "font_number_value",
+            "padding": "16px",
+            "radius": "32px",
+            "main_page_card_gap": "\"10\"",
+            "main_page_pad_top": "\"42\"",
+            "main_page_compact_pad_top": "\"5\"",
+            "clock_bar_item_gap": "\"80\"",
+            "clock_bar_visual_gap": "\"10\"",
+            "clock_font_size": "\"200\"",
+            "clock_cx": "\"512\"",
+            "clock_cy": "\"300\"",
+            "screen_saver_clock_min_brightness": "\"1\"",
+            "screen_saver_clock_default_brightness": "\"35\"",
+            "screen_schedule_clock_min_brightness": "\"1\"",
+            "screen_schedule_clock_default_brightness": "\"10\"",
+            "card_curve_small_radius": "8px",
+            "card_curve_medium_radius": "20px",
+            "button_radius": "10px"
+          },
+          "deviceFontPackageKey": "fonts_device",
+          "networkCoprocessor": true,
+          "esp32C6FirmwareUpdate": true,
+          "ethernetSelectable": true,
+          "backlightPwmFrequency": {
+            "wifi": "20000Hz",
+            "ethernet": "20000Hz"
+          },
           "apiOpenModalAction": true
         }
       },
@@ -1687,13 +2083,15 @@
         "option_select",
         "push",
         "screen_lock",
+        "screensaver",
         "webhook",
         "sensor",
         "subpage",
         "weather",
         "image",
         "wifi_qr",
-        "timer"
+        "timer",
+        "flights"
       ],
       "capabilities": [
         "informationOnly",
@@ -2115,6 +2513,18 @@
             "subpage": true
           }
         },
+        "screensaver": {
+          "driver": "screensaver",
+          "capabilities": {
+            "informationOnly": false,
+            "subscriptions": false,
+            "actions": true,
+            "numericControl": false,
+            "modal": false,
+            "runtimeAllocation": false,
+            "subpage": true
+          }
+        },
         "webhook": {
           "driver": "webhook",
           "capabilities": {
@@ -2172,7 +2582,7 @@
             "numericControl": false,
             "modal": false,
             "runtimeAllocation": true,
-            "subpage": false
+            "subpage": true
           }
         },
         "timezone": {
@@ -2192,10 +2602,10 @@
           "capabilities": {
             "informationOnly": true,
             "subscriptions": true,
-            "actions": false,
+            "actions": true,
             "numericControl": false,
-            "modal": false,
-            "runtimeAllocation": false,
+            "modal": true,
+            "runtimeAllocation": true,
             "subpage": true
           }
         },
@@ -2240,7 +2650,31 @@
           "capabilities": {
             "informationOnly": true,
             "subscriptions": true,
+            "actions": true,
+            "numericControl": false,
+            "modal": true,
+            "runtimeAllocation": true,
+            "subpage": true
+          }
+        },
+        "flights": {
+          "driver": "flights",
+          "capabilities": {
+            "informationOnly": true,
+            "subscriptions": true,
             "actions": false,
+            "numericControl": false,
+            "modal": false,
+            "runtimeAllocation": true,
+            "subpage": true
+          }
+        },
+        "gpio_relay": {
+          "driver": "internal",
+          "capabilities": {
+            "informationOnly": false,
+            "subscriptions": true,
+            "actions": true,
             "numericControl": false,
             "modal": false,
             "runtimeAllocation": false,
@@ -2261,7 +2695,20 @@
         "domains": [
           "timer"
         ],
-        "options": [],
+        "options": [
+          {
+            "name": "supporting_information",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "off",
+              "status",
+              "finishes_at"
+            ],
+            "defaultValue": "status",
+            "omitDefault": true
+          }
+        ],
         "default": {
           "entity": "",
           "label": "",
@@ -2284,6 +2731,17 @@
           "fan"
         ],
         "options": [
+          {
+            "name": "supporting_information",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "off",
+              "reading"
+            ],
+            "defaultValue": "off",
+            "omitDefault": true
+          },
           {
             "name": "large_numbers",
             "label": "Large Active Display Numbers",
@@ -2381,6 +2839,7 @@
           },
           "unknownOptions": "drop",
           "canonicalOptionOrder": [
+            "supporting_information",
             "large_numbers",
             "on_pattern",
             "confirm_off",
@@ -2419,6 +2878,17 @@
           "select"
         ],
         "options": [
+          {
+            "name": "supporting_information",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "off",
+              "reading"
+            ],
+            "defaultValue": "off",
+            "omitDefault": true
+          },
           {
             "name": "large_numbers",
             "label": "Large State Numbers",
@@ -2573,6 +3043,25 @@
                 "operator": "present"
               }
             ]
+          },
+          {
+            "name": "color_rules",
+            "label": "Conditional colours",
+            "kind": "text",
+            "omitDefault": true,
+            "applicability": [
+              {
+                "source": "field",
+                "name": "sensor",
+                "operator": "in",
+                "value": [
+                  "local",
+                  "input_select.select_option",
+                  "select.select_option"
+                ],
+                "negate": true
+              }
+            ]
           }
         ],
         "normalization": {
@@ -2614,6 +3103,7 @@
           },
           "unknownOptions": "drop",
           "canonicalOptionOrder": [
+            "supporting_information",
             "state_entity",
             "state_unit",
             "state_precision",
@@ -2622,7 +3112,8 @@
             "confirm_on",
             "confirm_message",
             "confirm_yes",
-            "confirm_no"
+            "confirm_no",
+            "color_rules"
           ],
           "optionHook": "normalize_action_options",
           "migrationActions": [
@@ -2651,6 +3142,24 @@
           "vacuum"
         ],
         "options": [
+          {
+            "name": "battery_entity",
+            "label": "Battery sensor",
+            "kind": "text",
+            "omitDefault": true
+          },
+          {
+            "name": "supporting_information",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "off",
+              "status",
+              "battery"
+            ],
+            "defaultValue": "off",
+            "omitDefault": true
+          },
           {
             "name": "vacuum_mode",
             "label": "Type",
@@ -2720,7 +3229,10 @@
             }
           },
           "unknownOptions": "drop",
-          "canonicalOptionOrder": [],
+          "canonicalOptionOrder": [
+            "supporting_information",
+            "battery_entity"
+          ],
           "migrationActions": [
             "legacy_vacuum_start",
             "legacy_vacuum_dock"
@@ -2759,6 +3271,24 @@
           "lawn_mower"
         ],
         "options": [
+          {
+            "name": "battery_entity",
+            "label": "Battery sensor",
+            "kind": "text",
+            "omitDefault": true
+          },
+          {
+            "name": "supporting_information",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "off",
+              "status",
+              "battery"
+            ],
+            "defaultValue": "off",
+            "omitDefault": true
+          },
           {
             "name": "lawn_mower_mode",
             "label": "Type",
@@ -2809,7 +3339,10 @@
             }
           },
           "unknownOptions": "drop",
-          "canonicalOptionOrder": []
+          "canonicalOptionOrder": [
+            "supporting_information",
+            "battery_entity"
+          ]
         },
         "default": {
           "entity": "",
@@ -2858,6 +3391,13 @@
             "label": "PIN required for disarming",
             "kind": "flag",
             "defaultValue": "1",
+            "omitDefault": true
+          },
+          {
+            "name": "pin_scramble",
+            "label": "Scramble PIN keypad",
+            "kind": "flag",
+            "defaultValue": "0",
             "omitDefault": true
           },
           {
@@ -2935,6 +3475,7 @@
           "canonicalOptionOrder": [
             "pin_arm",
             "pin_disarm",
+            "pin_scramble",
             "actions",
             "icon_display",
             "label_display"
@@ -3002,6 +3543,19 @@
         }
       },
       "alarm_action": {
+        "options": [
+          {
+            "name": "supporting_information",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "off",
+              "status"
+            ],
+            "defaultValue": "off",
+            "omitDefault": true
+          }
+        ],
         "label": "Alarm",
         "allowInSubpage": true,
         "pickerKey": "alarm",
@@ -3045,7 +3599,9 @@
             }
           },
           "unknownOptions": "drop",
-          "canonicalOptionOrder": [],
+          "canonicalOptionOrder": [
+            "supporting_information"
+          ],
           "optionHook": "normalize_security_options"
         },
         "default": {
@@ -3171,6 +3727,12 @@
             "label": "Large Clock",
             "kind": "flag",
             "omitDefault": true
+          },
+          {
+            "name": "center_clock",
+            "label": "Center Clock",
+            "kind": "flag",
+            "omitDefault": true
           }
         ],
         "normalization": {
@@ -3209,7 +3771,8 @@
           },
           "unknownOptions": "drop",
           "canonicalOptionOrder": [
-            "large_numbers"
+            "large_numbers",
+            "center_clock"
           ],
           "optionHook": "normalize_date_time_options"
         },
@@ -3240,7 +3803,10 @@
               "label",
               "status",
               "actual",
-              "target"
+              "target",
+              "off",
+              "fan_mode",
+              "preset"
             ],
             "defaultValue": "label",
             "omitDefault": true
@@ -3263,7 +3829,8 @@
             "kind": "choice",
             "values": [
               "1",
-              "0.5"
+              "0.5",
+              "0.1"
             ],
             "defaultValue": "1",
             "omitDefault": true
@@ -3363,7 +3930,10 @@
               "label",
               "status",
               "actual",
-              "target"
+              "target",
+              "off",
+              "fan_mode",
+              "preset"
             ],
             "defaultValue": "label",
             "omitDefault": true
@@ -3386,7 +3956,8 @@
             "kind": "choice",
             "values": [
               "1",
-              "0.5"
+              "0.5",
+              "0.1"
             ],
             "defaultValue": "1",
             "omitDefault": true
@@ -3401,7 +3972,7 @@
             "name": "climate_tabs",
             "label": "Visible Tabs",
             "kind": "text",
-            "defaultValue": "temperature|mode|preset|fan|swing",
+            "defaultValue": "temperature|mode|preset|fan|swing|horizontal_swing",
             "omitDefault": true
           }
         ],
@@ -3485,6 +4056,18 @@
         ],
         "options": [
           {
+            "name": "supporting_information",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "off",
+              "status",
+              "position"
+            ],
+            "defaultValue": "off",
+            "omitDefault": true
+          },
+          {
             "name": "cover_mode",
             "label": "Type",
             "kind": "choice",
@@ -3512,6 +4095,19 @@
             "min": 0,
             "max": 100,
             "step": 1
+          },
+          {
+            "name": "label_display",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "position",
+              "off",
+              "tilt",
+              "status"
+            ],
+            "defaultValue": "position",
+            "omitDefault": true
           },
           {
             "name": "cover_tabs",
@@ -3563,6 +4159,8 @@
           },
           "unknownOptions": "drop",
           "canonicalOptionOrder": [
+            "supporting_information",
+            "label_display",
             "cover_tabs"
           ],
           "optionHook": "normalize_access_options"
@@ -3600,6 +4198,12 @@
           {
             "name": "active_color",
             "label": "Lit When Open",
+            "kind": "flag",
+            "omitDefault": true
+          },
+          {
+            "name": "show_status",
+            "label": "Show Status",
             "kind": "flag",
             "omitDefault": true
           }
@@ -3641,7 +4245,8 @@
           },
           "unknownOptions": "drop",
           "canonicalOptionOrder": [
-            "active_color"
+            "active_color",
+            "show_status"
           ],
           "optionHook": "normalize_occupancy_options"
         },
@@ -3669,6 +4274,12 @@
           {
             "name": "active_color",
             "label": "Lit When Detected",
+            "kind": "flag",
+            "omitDefault": true
+          },
+          {
+            "name": "show_status",
+            "label": "Show Status",
             "kind": "flag",
             "omitDefault": true
           }
@@ -3709,7 +4320,8 @@
           },
           "unknownOptions": "drop",
           "canonicalOptionOrder": [
-            "active_color"
+            "active_color",
+            "show_status"
           ],
           "optionHook": "normalize_occupancy_options"
         },
@@ -3726,6 +4338,20 @@
         }
       },
       "fan_direction": {
+        "options": [
+          {
+            "name": "supporting_information",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "off",
+              "status",
+              "title"
+            ],
+            "defaultValue": "title",
+            "omitDefault": true
+          }
+        ],
         "label": "Fans",
         "allowInSubpage": true,
         "pickerKey": "fan_speed",
@@ -3766,7 +4392,9 @@
             }
           },
           "unknownOptions": "drop",
-          "canonicalOptionOrder": []
+          "canonicalOptionOrder": [
+            "supporting_information"
+          ]
         },
         "default": {
           "entity": "",
@@ -3781,6 +4409,19 @@
         }
       },
       "fan_oscillate": {
+        "options": [
+          {
+            "name": "supporting_information",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "off",
+              "status"
+            ],
+            "defaultValue": "off",
+            "omitDefault": true
+          }
+        ],
         "label": "Fans",
         "allowInSubpage": true,
         "pickerKey": "fan_speed",
@@ -3821,7 +4462,9 @@
             }
           },
           "unknownOptions": "drop",
-          "canonicalOptionOrder": []
+          "canonicalOptionOrder": [
+            "supporting_information"
+          ]
         },
         "default": {
           "entity": "",
@@ -3836,6 +4479,19 @@
         }
       },
       "fan_preset": {
+        "options": [
+          {
+            "name": "supporting_information",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "show",
+              "off"
+            ],
+            "defaultValue": "show",
+            "omitDefault": true
+          }
+        ],
         "label": "Fans",
         "allowInSubpage": true,
         "pickerKey": "fan_speed",
@@ -3876,7 +4532,9 @@
             }
           },
           "unknownOptions": "drop",
-          "canonicalOptionOrder": []
+          "canonicalOptionOrder": [
+            "supporting_information"
+          ]
         },
         "default": {
           "entity": "",
@@ -3891,6 +4549,19 @@
         }
       },
       "fan_speed": {
+        "options": [
+          {
+            "name": "supporting_information",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "show",
+              "off"
+            ],
+            "defaultValue": "show",
+            "omitDefault": true
+          }
+        ],
         "label": "Fans",
         "allowInSubpage": true,
         "domains": [
@@ -3930,7 +4601,9 @@
             }
           },
           "unknownOptions": "drop",
-          "canonicalOptionOrder": []
+          "canonicalOptionOrder": [
+            "supporting_information"
+          ]
         },
         "default": {
           "entity": "",
@@ -3952,6 +4625,19 @@
           "fan"
         ],
         "options": [
+          {
+            "name": "supporting_information",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "off",
+              "speed",
+              "preset",
+              "power"
+            ],
+            "defaultValue": "speed",
+            "omitDefault": true
+          },
           {
             "name": "fan_light_entity",
             "label": "Light Entity",
@@ -4010,6 +4696,7 @@
           },
           "unknownOptions": "drop",
           "canonicalOptionOrder": [
+            "supporting_information",
             "fan_light_entity",
             "fan_tabs"
           ],
@@ -4028,6 +4715,19 @@
         }
       },
       "fan_switch": {
+        "options": [
+          {
+            "name": "supporting_information",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "off",
+              "status"
+            ],
+            "defaultValue": "off",
+            "omitDefault": true
+          }
+        ],
         "label": "Fans",
         "allowInSubpage": true,
         "pickerKey": "fan_speed",
@@ -4068,7 +4768,9 @@
             }
           },
           "unknownOptions": "drop",
-          "canonicalOptionOrder": []
+          "canonicalOptionOrder": [
+            "supporting_information"
+          ]
         },
         "default": {
           "entity": "",
@@ -4305,6 +5007,17 @@
         "domains": [],
         "options": [
           {
+            "name": "supporting_information",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "off",
+              "status"
+            ],
+            "defaultValue": "off",
+            "omitDefault": true
+          },
+          {
             "name": "internal_mode",
             "label": "Mode",
             "kind": "choice",
@@ -4358,7 +5071,9 @@
             }
           },
           "unknownOptions": "drop",
-          "canonicalOptionOrder": []
+          "canonicalOptionOrder": [
+            "supporting_information"
+          ]
         },
         "default": {
           "entity": "",
@@ -4373,6 +5088,19 @@
         }
       },
       "light_brightness": {
+        "options": [
+          {
+            "name": "supporting_information",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "show",
+              "off"
+            ],
+            "defaultValue": "show",
+            "omitDefault": true
+          }
+        ],
         "label": "Lights",
         "allowInSubpage": true,
         "domains": [
@@ -4410,7 +5138,9 @@
             }
           },
           "unknownOptions": "drop",
-          "canonicalOptionOrder": []
+          "canonicalOptionOrder": [
+            "supporting_information"
+          ]
         },
         "default": {
           "entity": "",
@@ -4425,6 +5155,19 @@
         }
       },
       "light_switch": {
+        "options": [
+          {
+            "name": "supporting_information",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "off",
+              "status"
+            ],
+            "defaultValue": "off",
+            "omitDefault": true
+          }
+        ],
         "label": "Lights",
         "allowInSubpage": true,
         "pickerKey": "light_brightness",
@@ -4463,7 +5206,9 @@
             }
           },
           "unknownOptions": "drop",
-          "canonicalOptionOrder": []
+          "canonicalOptionOrder": [
+            "supporting_information"
+          ]
         },
         "default": {
           "entity": "",
@@ -4478,6 +5223,19 @@
         }
       },
       "light_temperature": {
+        "options": [
+          {
+            "name": "supporting_information",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "show",
+              "off"
+            ],
+            "defaultValue": "show",
+            "omitDefault": true
+          }
+        ],
         "label": "Lights",
         "allowInSubpage": true,
         "pickerKey": "light_brightness",
@@ -4528,7 +5286,9 @@
             }
           },
           "unknownOptions": "drop",
-          "canonicalOptionOrder": []
+          "canonicalOptionOrder": [
+            "supporting_information"
+          ]
         },
         "default": {
           "entity": "",
@@ -4551,6 +5311,19 @@
           "light"
         ],
         "options": [
+          {
+            "name": "supporting_information",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "off",
+              "brightness",
+              "temperature",
+              "power"
+            ],
+            "defaultValue": "brightness",
+            "omitDefault": true
+          },
           {
             "name": "light_tabs",
             "label": "Visible Tabs",
@@ -4599,6 +5372,7 @@
           },
           "unknownOptions": "drop",
           "canonicalOptionOrder": [
+            "supporting_information",
             "light_tabs"
           ],
           "optionHook": "normalize_light_control_options"
@@ -4622,6 +5396,17 @@
           "lock"
         ],
         "options": [
+          {
+            "name": "supporting_information",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "off",
+              "status"
+            ],
+            "defaultValue": "off",
+            "omitDefault": true
+          },
           {
             "name": "lock_mode",
             "label": "Type",
@@ -4670,7 +5455,9 @@
             }
           },
           "unknownOptions": "drop",
-          "canonicalOptionOrder": []
+          "canonicalOptionOrder": [
+            "supporting_information"
+          ]
         },
         "behavior": {
           "lock": {
@@ -4703,6 +5490,22 @@
           "media_player"
         ],
         "options": [
+          {
+            "name": "supporting_information",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "off",
+              "state",
+              "group",
+              "source",
+              "player",
+              "media_type",
+              "track_title"
+            ],
+            "defaultValue": "state",
+            "omitDefault": true
+          },
           {
             "name": "media_mode",
             "label": "Type",
@@ -4840,6 +5643,48 @@
             ]
           },
           {
+            "name": "power_entity",
+            "label": "Power Entity",
+            "kind": "text",
+            "omitDefault": true,
+            "applicability": [
+              {
+                "source": "field",
+                "name": "sensor",
+                "operator": "in",
+                "value": [
+                  "control_modal",
+                  "cover_art"
+                ]
+              }
+            ]
+          },
+          {
+            "name": "media_tabs",
+            "label": "Modal Tabs",
+            "kind": "text",
+            "values": [
+              "controls",
+              "progress",
+              "volume",
+              "speakers",
+              "power"
+            ],
+            "defaultValue": "controls|progress|volume|speakers",
+            "omitDefault": true,
+            "applicability": [
+              {
+                "source": "field",
+                "name": "sensor",
+                "operator": "in",
+                "value": [
+                  "control_modal",
+                  "cover_art"
+                ]
+              }
+            ]
+          },
+          {
             "name": "label_display",
             "label": "Label Display",
             "kind": "choice",
@@ -4923,6 +5768,20 @@
             ]
           },
           {
+            "name": "playlist_player_label",
+            "label": "Destination Player Name",
+            "kind": "text",
+            "omitDefault": true,
+            "applicability": [
+              {
+                "source": "field",
+                "name": "sensor",
+                "operator": "equals",
+                "value": "playlist"
+              }
+            ]
+          },
+          {
             "name": "large_numbers",
             "label": "Large Media Numbers",
             "kind": "flag",
@@ -4978,15 +5837,19 @@
           },
           "unknownOptions": "drop",
           "canonicalOptionOrder": [
+            "supporting_information",
             "label_display",
             "number_display",
             "cover_art_details",
             "cover_art_secondary_entity",
             "speaker_group_entity",
+            "power_entity",
+            "media_tabs",
             "volume_max",
             "playlist_content_id",
             "playlist_content_type",
             "playlist_player_source",
+            "playlist_player_label",
             "large_numbers"
           ],
           "optionHook": "normalize_media_options"
@@ -5096,10 +5959,76 @@
           "options": ""
         }
       },
+      "screensaver": {
+        "label": "Screensaver",
+        "allowInSubpage": true,
+        "domains": [],
+        "normalization": {
+          "fields": {
+            "entity": {
+              "policy": "clear"
+            },
+            "label": {
+              "policy": "clear"
+            },
+            "icon": {
+              "policy": "default",
+              "value": "Monitor"
+            },
+            "icon_on": {
+              "policy": "default",
+              "value": "Auto"
+            },
+            "sensor": {
+              "policy": "clear"
+            },
+            "unit": {
+              "policy": "clear"
+            },
+            "type": {
+              "policy": "default",
+              "value": "screensaver"
+            },
+            "precision": {
+              "policy": "clear"
+            },
+            "options": {
+              "policy": "clear"
+            }
+          },
+          "unknownOptions": "drop",
+          "canonicalOptionOrder": []
+        },
+        "default": {
+          "entity": "",
+          "label": "",
+          "icon": "Monitor",
+          "icon_on": "Auto",
+          "sensor": "",
+          "unit": "",
+          "type": "screensaver",
+          "precision": "",
+          "options": ""
+        }
+      },
       "screen_lock": {
         "label": "Screen Lock",
         "allowInSubpage": true,
         "domains": [],
+        "options": [
+          {
+            "name": "show_status",
+            "label": "Show Status",
+            "kind": "flag",
+            "omitDefault": true
+          },
+          {
+            "name": "screensaver_on_lock",
+            "label": "Screensaver on lock",
+            "kind": "flag",
+            "omitDefault": true
+          }
+        ],
         "normalization": {
           "fields": {
             "entity": {
@@ -5130,11 +6059,14 @@
               "policy": "clear"
             },
             "options": {
-              "policy": "clear"
+              "policy": "keep"
             }
           },
           "unknownOptions": "drop",
-          "canonicalOptionOrder": []
+          "canonicalOptionOrder": [
+            "screensaver_on_lock",
+            "show_status"
+          ]
         },
         "default": {
           "entity": "",
@@ -5225,6 +6157,17 @@
         ],
         "options": [
           {
+            "name": "supporting_information",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "off",
+              "reading"
+            ],
+            "defaultValue": "off",
+            "omitDefault": true
+          },
+          {
             "name": "large_numbers",
             "label": "Large Sensor Numbers",
             "kind": "flag",
@@ -5247,6 +6190,25 @@
                 "icon",
                 "text",
                 "time"
+              ]
+            }
+          },
+          {
+            "name": "escaped_newlines",
+            "label": "Interpret Escaped Line Breaks",
+            "kind": "flag",
+            "omitDefault": true,
+            "applicability": [
+              {
+                "source": "field",
+                "name": "precision",
+                "operator": "equals",
+                "value": "text"
+              }
+            ],
+            "supportedWhen": {
+              "precision": [
+                "text"
               ]
             }
           },
@@ -5298,6 +6260,54 @@
                 "time"
               ]
             }
+          },
+          {
+            "name": "threshold_colors",
+            "label": "Threshold colours",
+            "kind": "text",
+            "omitDefault": true,
+            "applicability": [
+              {
+                "source": "field",
+                "name": "precision",
+                "operator": "in",
+                "value": [
+                  "icon",
+                  "text",
+                  "time"
+                ],
+                "negate": true
+              },
+              {
+                "source": "field",
+                "name": "sensor",
+                "operator": "equals",
+                "value": "local",
+                "negate": true
+              }
+            ],
+            "supportedWhen": {
+              "precisionNot": [
+                "icon",
+                "text",
+                "time"
+              ]
+            }
+          },
+          {
+            "name": "color_rules",
+            "label": "Conditional colours",
+            "kind": "text",
+            "omitDefault": true,
+            "applicability": [
+              {
+                "source": "field",
+                "name": "sensor",
+                "operator": "equals",
+                "value": "local",
+                "negate": true
+              }
+            ]
           },
           {
             "name": "state_labels",
@@ -5433,9 +6443,13 @@
           },
           "unknownOptions": "drop",
           "canonicalOptionOrder": [
+            "supporting_information",
             "large_numbers",
+            "escaped_newlines",
             "time_unit",
             "active_color",
+            "threshold_colors",
+            "color_rules",
             "state_labels",
             "state_input",
             "state_output",
@@ -5463,6 +6477,19 @@
         }
       },
       "local_sensor": {
+        "options": [
+          {
+            "name": "supporting_information",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "off",
+              "reading"
+            ],
+            "defaultValue": "off",
+            "omitDefault": true
+          }
+        ],
         "label": "Local Sensor",
         "allowInSubpage": true,
         "pickerKey": "sensor",
@@ -5484,6 +6511,19 @@
         }
       },
       "slider": {
+        "options": [
+          {
+            "name": "supporting_information",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "show",
+              "off"
+            ],
+            "defaultValue": "show",
+            "omitDefault": true
+          }
+        ],
         "label": "Slider",
         "allowInSubpage": true,
         "domains": [
@@ -5524,7 +6564,9 @@
             }
           },
           "unknownOptions": "drop",
-          "canonicalOptionOrder": []
+          "canonicalOptionOrder": [
+            "supporting_information"
+          ]
         },
         "default": {
           "entity": "",
@@ -5540,9 +6582,20 @@
       },
       "subpage": {
         "label": "Subpage",
-        "allowInSubpage": false,
+        "allowInSubpage": true,
         "domains": [],
         "options": [
+          {
+            "name": "supporting_information",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "off",
+              "reading"
+            ],
+            "defaultValue": "off",
+            "omitDefault": true
+          },
           {
             "name": "subpage_kind",
             "label": "Subpage Type",
@@ -5615,6 +6668,7 @@
           },
           "unknownOptions": "drop",
           "canonicalOptionOrder": [
+            "supporting_information",
             "subpage_kind",
             "large_numbers"
           ],
@@ -5716,9 +6770,24 @@
         "label": "Weather",
         "allowInSubpage": true,
         "domains": [
-          "weather"
+          "weather",
+          "sensor",
+          "input_number"
         ],
         "options": [
+          {
+            "name": "supporting_information",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "off",
+              "temperature",
+              "apparent_temperature",
+              "humidity"
+            ],
+            "defaultValue": "off",
+            "omitDefault": true
+          },
           {
             "name": "weather_mode",
             "label": "Type",
@@ -5726,21 +6795,160 @@
             "values": [
               "",
               "today",
-              "tomorrow"
+              "tomorrow",
+              "daily",
+              "wind",
+              "rainfall",
+              "pressure",
+              "humidity",
+              "visibility",
+              "temperature"
             ],
             "defaultValue": "",
             "storageField": "precision",
             "omitDefault": true
           },
           {
-            "name": "large_numbers",
-            "label": "Large Temperature Numbers",
-            "kind": "flag",
+            "name": "wind_source",
+            "label": "Wind Source",
+            "kind": "choice",
+            "values": [
+              "weather",
+              "sensors"
+            ],
+            "defaultValue": "weather",
             "omitDefault": true,
+            "applicability": [
+              {
+                "source": "field",
+                "name": "precision",
+                "operator": "equals",
+                "value": "wind"
+              }
+            ],
             "supportedWhen": {
               "precision": [
-                "today",
-                "tomorrow"
+                "wind"
+              ]
+            }
+          },
+          {
+            "name": "wind_arrow",
+            "label": "Arrow Points",
+            "kind": "choice",
+            "values": [
+              "from",
+              "towards"
+            ],
+            "defaultValue": "from",
+            "omitDefault": true,
+            "applicability": [
+              {
+                "source": "field",
+                "name": "precision",
+                "operator": "equals",
+                "value": "wind"
+              }
+            ],
+            "supportedWhen": {
+              "precision": [
+                "wind"
+              ]
+            }
+          },
+          {
+            "name": "rainfall_source",
+            "label": "Rainfall Source",
+            "kind": "choice",
+            "values": [
+              "sensor",
+              "forecast"
+            ],
+            "defaultValue": "sensor",
+            "omitDefault": true,
+            "applicability": [
+              {
+                "source": "field",
+                "name": "precision",
+                "operator": "equals",
+                "value": "rainfall"
+              }
+            ],
+            "supportedWhen": {
+              "precision": [
+                "rainfall"
+              ]
+            }
+          },
+          {
+            "name": "pressure_source",
+            "label": "Air Pressure Source",
+            "kind": "choice",
+            "values": [
+              "sensor",
+              "forecast"
+            ],
+            "defaultValue": "sensor",
+            "omitDefault": true,
+            "applicability": [
+              {
+                "source": "field",
+                "name": "precision",
+                "operator": "equals",
+                "value": "pressure"
+              }
+            ],
+            "supportedWhen": {
+              "precision": [
+                "pressure"
+              ]
+            }
+          },
+          {
+            "name": "humidity_source",
+            "label": "Humidity Source",
+            "kind": "choice",
+            "values": [
+              "sensor",
+              "forecast"
+            ],
+            "defaultValue": "sensor",
+            "omitDefault": true,
+            "applicability": [
+              {
+                "source": "field",
+                "name": "precision",
+                "operator": "equals",
+                "value": "humidity"
+              }
+            ],
+            "supportedWhen": {
+              "precision": [
+                "humidity"
+              ]
+            }
+          },
+          {
+            "name": "temperature_source",
+            "label": "Temperature Source",
+            "kind": "choice",
+            "values": [
+              "sensor",
+              "forecast"
+            ],
+            "defaultValue": "sensor",
+            "omitDefault": true,
+            "applicability": [
+              {
+                "source": "field",
+                "name": "precision",
+                "operator": "equals",
+                "value": "temperature"
+              }
+            ],
+            "supportedWhen": {
+              "precision": [
+                "temperature"
               ]
             }
           }
@@ -5761,7 +6969,8 @@
               "policy": "keep"
             },
             "sensor": {
-              "policy": "clear"
+              "policy": "hook",
+              "hook": "normalize_weather_fields"
             },
             "unit": {
               "policy": "keep"
@@ -5781,7 +6990,13 @@
           },
           "unknownOptions": "drop",
           "canonicalOptionOrder": [
-            "large_numbers"
+            "supporting_information",
+            "wind_source",
+            "wind_arrow",
+            "rainfall_source",
+            "pressure_source",
+            "humidity_source",
+            "temperature_source"
           ],
           "migrationActions": [
             "legacy_weather_forecast"
@@ -5809,6 +7024,18 @@
         ],
         "options": [
           {
+            "name": "supporting_information",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "off",
+              "age",
+              "image_age"
+            ],
+            "defaultValue": "off",
+            "omitDefault": true
+          },
+          {
             "name": "image_label",
             "label": "Show Label",
             "kind": "flag",
@@ -5822,7 +7049,7 @@
           },
           {
             "name": "image_modal_mode",
-            "label": "Expanded Image",
+            "label": "Image fit",
             "kind": "choice",
             "values": [
               "fill",
@@ -5859,6 +7086,12 @@
             "name": "image_modal_refresh_trigger",
             "label": "Trigger entity",
             "kind": "text",
+            "omitDefault": true
+          },
+          {
+            "name": "weather_radar",
+            "label": "Weather Radar",
+            "kind": "flag",
             "omitDefault": true
           }
         ],
@@ -5899,12 +7132,14 @@
           },
           "unknownOptions": "drop",
           "canonicalOptionOrder": [
+            "supporting_information",
             "image_label",
             "image_icon",
             "image_modal_mode",
             "image_modal_refresh_mode",
             "image_modal_refresh_interval",
-            "image_modal_refresh_trigger"
+            "image_modal_refresh_trigger",
+            "weather_radar"
           ],
           "optionHook": "normalize_image_options"
         },
@@ -5947,6 +7182,12 @@
           {
             "name": "pass64",
             "label": "Password",
+            "kind": "text",
+            "omitDefault": true
+          },
+          {
+            "name": "portal_pass64",
+            "label": "Portal password",
             "kind": "text",
             "omitDefault": true
           },
@@ -6008,6 +7249,7 @@
             "ssid64",
             "security",
             "pass64",
+            "portal_pass64",
             "hidden",
             "wifi_tabs"
           ]
@@ -6052,6 +7294,12 @@
           {
             "name": "pass64",
             "label": "Password",
+            "kind": "text",
+            "omitDefault": true
+          },
+          {
+            "name": "portal_pass64",
+            "label": "Portal password",
             "kind": "text",
             "omitDefault": true
           },
@@ -6112,6 +7360,7 @@
             "ssid64",
             "security",
             "pass64",
+            "portal_pass64",
             "hidden",
             "wifi_tabs"
           ]
@@ -6144,6 +7393,173 @@
           "unit": "",
           "type": "weather",
           "precision": "tomorrow",
+          "options": ""
+        }
+      },
+      "flights": {
+        "label": "Flights",
+        "allowInSubpage": true,
+        "domains": [
+          "sensor"
+        ],
+        "options": [
+          {
+            "name": "area",
+            "label": "Area view",
+            "kind": "choice",
+            "values": [
+              "current",
+              "entered",
+              "exited"
+            ],
+            "defaultValue": "current",
+            "omitDefault": true
+          },
+          {
+            "name": "title_source",
+            "label": "Title source",
+            "kind": "choice",
+            "values": [
+              "view",
+              "sensor"
+            ],
+            "defaultValue": "view",
+            "omitDefault": true
+          },
+          {
+            "name": "icon_source",
+            "label": "Icon source",
+            "kind": "choice",
+            "values": [
+              "auto",
+              "custom"
+            ],
+            "defaultValue": "auto",
+            "omitDefault": true
+          }
+        ],
+        "normalization": {
+          "fields": {
+            "entity": {
+              "policy": "keep"
+            },
+            "label": {
+              "policy": "keep"
+            },
+            "icon": {
+              "policy": "default_if_empty",
+              "value": "Travel"
+            },
+            "icon_on": {
+              "policy": "default",
+              "value": "Auto"
+            },
+            "sensor": {
+              "policy": "clear"
+            },
+            "unit": {
+              "policy": "clear"
+            },
+            "type": {
+              "policy": "default",
+              "value": "flights"
+            },
+            "precision": {
+              "policy": "clear"
+            },
+            "options": {
+              "policy": "keep"
+            }
+          },
+          "unknownOptions": "drop",
+          "canonicalOptionOrder": [
+            "area",
+            "title_source",
+            "icon_source"
+          ]
+        },
+        "default": {
+          "entity": "",
+          "label": "Current in area",
+          "icon": "Travel",
+          "icon_on": "Auto",
+          "sensor": "",
+          "unit": "",
+          "type": "flights",
+          "precision": "",
+          "options": ""
+        }
+      },
+      "gpio_relay": {
+        "label": "GPIO Relay",
+        "allowInSubpage": true,
+        "domains": [],
+        "options": [
+          {
+            "name": "internal_mode",
+            "label": "Mode",
+            "kind": "choice",
+            "values": [
+              "switch",
+              "push"
+            ],
+            "defaultValue": "switch",
+            "storageField": "sensor",
+            "omitDefault": false
+          }
+        ],
+        "behavior": {
+          "internalRelay": {
+            "defaultIcons": {
+              "switch": "Lightbulb Outline",
+              "push": "Gesture Tap"
+            },
+            "defaultIconOn": "Lightbulb"
+          }
+        },
+        "normalization": {
+          "fields": {
+            "entity": {
+              "policy": "keep"
+            },
+            "label": {
+              "policy": "keep"
+            },
+            "icon": {
+              "policy": "keep"
+            },
+            "icon_on": {
+              "policy": "keep"
+            },
+            "sensor": {
+              "policy": "keep"
+            },
+            "unit": {
+              "policy": "keep"
+            },
+            "type": {
+              "policy": "default",
+              "value": "gpio_relay"
+            },
+            "precision": {
+              "policy": "keep"
+            },
+            "options": {
+              "policy": "clear"
+            }
+          },
+          "unknownOptions": "drop",
+          "canonicalOptionOrder": []
+        },
+        "default": {
+          "entity": "",
+          "label": "",
+          "icon": "Lightbulb Outline",
+          "icon_on": "Lightbulb",
+          "sensor": "",
+          "unit": "",
+          "type": "gpio_relay",
+          "precision": "",
           "options": ""
         }
       }
@@ -6376,12 +7792,6 @@
           "text"
         ]
       },
-      "weather": {
-        "precisions": [
-          "today",
-          "tomorrow"
-        ]
-      },
       "calendar": true,
       "clock": true,
       "climate": true,
@@ -6428,9 +7838,12 @@
       "climate_control": "HC",
       "push": "P",
       "screen_lock": "SL",
+      "screensaver": "SS",
       "webhook": "WH",
       "internal": "I",
-      "subpage": "G"
+      "subpage": "G",
+      "flights": "FL",
+      "gpio_relay": "GR"
     }
   },
   "entityNames": {
@@ -6580,6 +7993,19 @@
         ]
       },
       {
+        "key": "clock_bar_temperature_precision",
+        "domain": "number",
+        "name": "Clock Bar: Temperature Precision",
+        "objectIds": [
+          "clock_bar__temperature_precision",
+          "clock_bar_temperature_precision",
+          "clock_bar_temperature_precision_setting"
+        ],
+        "groups": [
+          "settings"
+        ]
+      },
+      {
         "key": "clock_bar_temperature_entities",
         "domain": "text",
         "name": "Clock Bar: Temperature Entities",
@@ -6638,93 +8064,6 @@
         ]
       },
       {
-        "key": "voice_services",
-        "domain": "switch",
-        "name": "Voice Services",
-        "objectIds": [
-          "voice_services",
-          "voice_services_enabled"
-        ],
-        "groups": [
-          "settings_voice"
-        ]
-      },
-      {
-        "key": "alarm_delay_audio",
-        "domain": "switch",
-        "name": "Alarm Delay: Audio",
-        "objectIds": [
-          "alarm_delay__audio",
-          "alarm_delay_audio",
-          "alarm_delay_audio_enabled"
-        ],
-        "groups": [
-          "settings_alarm_audio"
-        ]
-      },
-      {
-        "key": "alarm_delay_tts",
-        "domain": "switch",
-        "name": "Alarm Delay: TTS",
-        "objectIds": [
-          "alarm_delay__tts",
-          "alarm_delay_tts",
-          "alarm_delay_tts_enabled"
-        ],
-        "groups": [
-          "settings_alarm_audio"
-        ]
-      },
-      {
-        "key": "alarm_delay_entry_announcement",
-        "domain": "text",
-        "name": "Alarm Delay: Entry Announcement",
-        "objectIds": [
-          "alarm_delay__entry_announcement",
-          "alarm_delay_entry_announcement"
-        ],
-        "groups": [
-          "settings_alarm_audio"
-        ]
-      },
-      {
-        "key": "alarm_delay_exit_announcement",
-        "domain": "text",
-        "name": "Alarm Delay: Exit Announcement",
-        "objectIds": [
-          "alarm_delay__exit_announcement",
-          "alarm_delay_exit_announcement"
-        ],
-        "groups": [
-          "settings_alarm_audio"
-        ]
-      },
-      {
-        "key": "alarm_delay_beep_volume",
-        "domain": "number",
-        "name": "Alarm Delay: Beep Volume",
-        "objectIds": [
-          "alarm_delay__beep_volume",
-          "alarm_delay_beep_volume"
-        ],
-        "groups": [
-          "settings_alarm_audio"
-        ]
-      },
-      {
-        "key": "alarm_delay_final_countdown",
-        "domain": "number",
-        "name": "Alarm Delay: Final Countdown",
-        "objectIds": [
-          "alarm_delay__final_countdown",
-          "alarm_delay_final_countdown",
-          "alarm_delay_final_countdown_seconds"
-        ],
-        "groups": [
-          "settings_alarm_audio"
-        ]
-      },
-      {
         "key": "screen_temperature_degree_symbol",
         "domain": "switch",
         "name": "Screen: Temperature Degree Symbol",
@@ -6754,6 +8093,14 @@
         "key": "screen_temperature_unit",
         "domain": "select",
         "name": "Screen: Temperature Unit",
+        "groups": [
+          "settings"
+        ]
+      },
+      {
+        "key": "screen_forecast_order",
+        "domain": "select",
+        "name": "Screen: Forecast Order",
         "groups": [
           "settings"
         ]
@@ -6793,6 +8140,45 @@
           "screen_saver__action",
           "screen_saver_action",
           "screensaver_action"
+        ],
+        "groups": [
+          "settings"
+        ]
+      },
+      {
+        "key": "screen_saver_sensor_entity",
+        "domain": "text",
+        "name": "Screen Saver: Sensor Entity",
+        "objectIds": [
+          "screen_saver__sensor_entity",
+          "screen_saver_sensor_entity",
+          "screensaver_sensor_entity"
+        ],
+        "groups": [
+          "settings"
+        ]
+      },
+      {
+        "key": "screen_saver_sensor_label",
+        "domain": "text",
+        "name": "Screen Saver: Sensor Label",
+        "objectIds": [
+          "screen_saver__sensor_label",
+          "screen_saver_sensor_label",
+          "screensaver_sensor_label"
+        ],
+        "groups": [
+          "settings"
+        ]
+      },
+      {
+        "key": "screen_saver_sensor_unit",
+        "domain": "text",
+        "name": "Screen Saver: Sensor Unit",
+        "objectIds": [
+          "screen_saver__sensor_unit",
+          "screen_saver_sensor_unit",
+          "screensaver_sensor_unit"
         ],
         "groups": [
           "settings"
@@ -6851,6 +8237,19 @@
         ]
       },
       {
+        "key": "screen_saver_camera_dimming",
+        "domain": "number",
+        "name": "Screen Saver: Camera Dimming",
+        "objectIds": [
+          "screen_saver__camera_dimming",
+          "screen_saver_camera_dimming",
+          "screensaver_camera_dimming"
+        ],
+        "groups": [
+          "settings"
+        ]
+      },
+      {
         "key": "presence_sensor_entity",
         "domain": "text",
         "name": "Presence Sensor Entity",
@@ -6880,6 +8279,19 @@
           "screen_saver__cover_art_playback_control",
           "screen_saver_cover_art_playback_control",
           "cover_art_playback_control_enabled"
+        ],
+        "groups": [
+          "settings"
+        ]
+      },
+      {
+        "key": "screen_saver_cover_art_track_controls",
+        "domain": "switch",
+        "name": "Screen Saver: Cover Art Track Controls",
+        "objectIds": [
+          "screen_saver__cover_art_track_controls",
+          "screen_saver_cover_art_track_controls",
+          "cover_art_track_controls_enabled"
         ],
         "groups": [
           "settings"
@@ -7026,6 +8438,17 @@
         ]
       },
       {
+        "key": "home_assistant_artwork_endpoint_health",
+        "domain": "text_sensor",
+        "name": "Home Assistant Artwork Connection Health",
+        "objectIds": [
+          "home_assistant_artwork_endpoint_health"
+        ],
+        "groups": [
+          "settings"
+        ]
+      },
+      {
         "key": "home_assistant_artwork_protocol",
         "domain": "select",
         "name": "Home Assistant Artwork Protocol",
@@ -7043,6 +8466,17 @@
         "name": "Home Assistant Artwork Port",
         "objectIds": [
           "home_assistant_artwork_port"
+        ],
+        "groups": [
+          "settings"
+        ]
+      },
+      {
+        "key": "home_assistant_artwork_host",
+        "domain": "text",
+        "name": "Home Assistant Artwork Host",
+        "objectIds": [
+          "home_assistant_artwork_host"
         ],
         "groups": [
           "settings"
@@ -7151,6 +8585,19 @@
         ]
       },
       {
+        "key": "screen_saver_show_date",
+        "domain": "switch",
+        "name": "Screen Saver: Show Date",
+        "objectIds": [
+          "screen_saver__show_date",
+          "screen_saver_show_date",
+          "clock_screensaver_show_date"
+        ],
+        "groups": [
+          "settings"
+        ]
+      },
+      {
         "key": "screen_saver_clock_overlay",
         "domain": "switch",
         "name": "Screen Saver: Clock Overlay",
@@ -7187,6 +8634,14 @@
           "screen__language",
           "screen_language"
         ],
+        "groups": [
+          "settings"
+        ]
+      },
+      {
+        "key": "screen_volume_increment",
+        "domain": "select",
+        "name": "Screen: Volume Increment",
         "groups": [
           "settings"
         ]
@@ -7275,6 +8730,75 @@
           "screen_brightness_mode",
           "brightness_mode"
         ],
+        "groups": [
+          "settings"
+        ]
+      },
+      {
+        "key": "screen_theme_mode",
+        "domain": "select",
+        "name": "Screen: Theme Mode",
+        "groups": [
+          "settings"
+        ]
+      },
+      {
+        "key": "screen_card_curve",
+        "domain": "select",
+        "name": "Screen: Card Curve",
+        "objectIds": [
+          "screen__card_curve",
+          "screen_card_curve",
+          "card_curve_select"
+        ],
+        "groups": [
+          "settings"
+        ]
+      },
+      {
+        "key": "screen_theme_auto_method",
+        "domain": "select",
+        "name": "Screen: Theme Auto Method",
+        "groups": [
+          "settings"
+        ]
+      },
+      {
+        "key": "screen_theme_light_start",
+        "domain": "text",
+        "name": "Screen: Theme Light Start",
+        "groups": [
+          "settings"
+        ]
+      },
+      {
+        "key": "screen_theme_dark_start",
+        "domain": "text",
+        "name": "Screen: Theme Dark Start",
+        "groups": [
+          "settings"
+        ]
+      },
+      {
+        "key": "screen_theme_sunrise_offset",
+        "domain": "number",
+        "name": "Screen: Theme Sunrise Offset",
+        "groups": [
+          "settings"
+        ]
+      },
+      {
+        "key": "screen_theme_sunset_offset",
+        "domain": "number",
+        "name": "Screen: Theme Sunset Offset",
+        "groups": [
+          "settings"
+        ]
+      },
+      {
+        "key": "screen_active_theme",
+        "domain": "text_sensor",
+        "name": "Screen: Active Theme",
         "groups": [
           "settings"
         ]
@@ -7755,6 +9279,36 @@
         "codepoint": "F035B",
         "mdi": "memory",
         "comment": "Build information card"
+      },
+      {
+        "name": "Wind arrow-top-right",
+        "codepoint": "F005C",
+        "mdi": "arrow-top-right"
+      },
+      {
+        "name": "Wind arrow-right",
+        "codepoint": "F0054",
+        "mdi": "arrow-right"
+      },
+      {
+        "name": "Wind arrow-bottom-right",
+        "codepoint": "F0043",
+        "mdi": "arrow-bottom-right"
+      },
+      {
+        "name": "Wind arrow-bottom-left",
+        "codepoint": "F0042",
+        "mdi": "arrow-bottom-left"
+      },
+      {
+        "name": "Wind arrow-left",
+        "codepoint": "F004D",
+        "mdi": "arrow-left"
+      },
+      {
+        "name": "Wind arrow-top-left",
+        "codepoint": "F005B",
+        "mdi": "arrow-top-left"
       }
     ],
     "icons": [
@@ -8012,6 +9566,16 @@
         "name": "Broom",
         "codepoint": "F00E2",
         "mdi": "broom"
+      },
+      {
+        "name": "Bunk Bed",
+        "codepoint": "F1302",
+        "mdi": "bunk-bed"
+      },
+      {
+        "name": "Bus",
+        "codepoint": "F00E7",
+        "mdi": "bus"
       },
       {
         "name": "Camera",
@@ -8304,6 +9868,31 @@
         "mdi": "folder-play"
       },
       {
+        "name": "Folder Account Outline",
+        "codepoint": "F0B9C",
+        "mdi": "folder-account-outline"
+      },
+      {
+        "name": "Folder Home Outline",
+        "codepoint": "F10B6",
+        "mdi": "folder-home-outline"
+      },
+      {
+        "name": "Folder Key Outline",
+        "codepoint": "F10EC",
+        "mdi": "folder-key-outline"
+      },
+      {
+        "name": "Folder Open Outline",
+        "codepoint": "F0DCF",
+        "mdi": "folder-open-outline"
+      },
+      {
+        "name": "Folder Outline",
+        "codepoint": "F0256",
+        "mdi": "folder-outline"
+      },
+      {
         "name": "Fountain",
         "codepoint": "F096B",
         "mdi": "fountain"
@@ -8372,6 +9961,11 @@
         "name": "Gauge Low",
         "codepoint": "F0875",
         "mdi": "gauge-low"
+      },
+      {
+        "name": "Gift",
+        "codepoint": "F0E44",
+        "mdi": "gift"
       },
       {
         "name": "Grid Export",
@@ -8589,6 +10183,11 @@
         "mdi": "lightbulb-on-50"
       },
       {
+        "name": "Lightbulb in Circle",
+        "codepoint": "F1A52",
+        "mdi": "lightbulb-on-50"
+      },
+      {
         "name": "Lightbulb On Outline",
         "codepoint": "F06E9",
         "mdi": "lightbulb-on-outline"
@@ -8652,6 +10251,11 @@
         "name": "Mailbox",
         "codepoint": "F06EE",
         "mdi": "mailbox"
+      },
+      {
+        "name": "Menu",
+        "codepoint": "F035C",
+        "mdi": "menu"
       },
       {
         "name": "Message Video",
@@ -8749,14 +10353,19 @@
         "mdi": "nintendo-switch"
       },
       {
+        "name": "Ornament",
+        "codepoint": "F03CF",
+        "mdi": "ornament"
+      },
+      {
         "name": "Outdoor Lamp",
         "codepoint": "F1054",
         "mdi": "outdoor-lamp"
       },
       {
         "name": "Oven",
-        "codepoint": "F04DE",
-        "mdi": "stove"
+        "codepoint": "F4081",
+        "mdi": "material-symbol-oven"
       },
       {
         "name": "Palette",
@@ -8782,6 +10391,11 @@
         "name": "Pill Multiple",
         "codepoint": "F1B4C",
         "mdi": "pill-multiple"
+      },
+      {
+        "name": "Pine Tree",
+        "codepoint": "F0405",
+        "mdi": "pine-tree"
       },
       {
         "name": "Plus",
@@ -8852,6 +10466,11 @@
         "name": "Projector Off",
         "codepoint": "F1A23",
         "mdi": "projector-off"
+      },
+      {
+        "name": "QR Code",
+        "codepoint": "F0432",
+        "mdi": "qrcode"
       },
       {
         "name": "Recycle",
@@ -9104,6 +10723,16 @@
         "mdi": "sprinkler-variant"
       },
       {
+        "name": "Stairs",
+        "codepoint": "F04CD",
+        "mdi": "stairs"
+      },
+      {
+        "name": "Stocking",
+        "codepoint": "F04DA",
+        "mdi": "stocking"
+      },
+      {
         "name": "Stop",
         "codepoint": "F04DB",
         "mdi": "stop"
@@ -9249,6 +10878,11 @@
         "mdi": "track-light-off"
       },
       {
+        "name": "Train",
+        "codepoint": "F052C",
+        "mdi": "train"
+      },
+      {
         "name": "Transmission Tower",
         "codepoint": "F0D3E",
         "mdi": "transmission-tower"
@@ -9367,6 +11001,11 @@
         "name": "Weather Cloudy Alert",
         "codepoint": "F0F2F",
         "mdi": "weather-cloudy-alert"
+      },
+      {
+        "name": "Weather Cloudy Clock",
+        "codepoint": "F18F6",
+        "mdi": "weather-cloudy-clock"
       },
       {
         "name": "Weather Dust",
@@ -9552,6 +11191,651 @@
         "name": "Window Shutter Open",
         "codepoint": "F111E",
         "mdi": "window-shutter-open"
+      },
+      {
+        "name": "Activity Zone",
+        "codepoint": "F4000",
+        "mdi": "material-symbol-activity-zone"
+      },
+      {
+        "name": "Air Circulation",
+        "codepoint": "F4001",
+        "mdi": "material-symbol-airwave"
+      },
+      {
+        "name": "Air Freshener",
+        "codepoint": "F4002",
+        "mdi": "material-symbol-air-freshener"
+      },
+      {
+        "name": "Arming Countdown",
+        "codepoint": "F4003",
+        "mdi": "material-symbol-arming-countdown"
+      },
+      {
+        "name": "Automatic Daylight",
+        "codepoint": "F4004",
+        "mdi": "material-symbol-light-mode-auto"
+      },
+      {
+        "name": "Automatic Heating and Cooling",
+        "codepoint": "F4005",
+        "mdi": "material-symbol-mode-heat-cool"
+      },
+      {
+        "name": "Automation",
+        "codepoint": "F4006",
+        "mdi": "material-symbol-automation"
+      },
+      {
+        "name": "Battery Charging Indicator",
+        "codepoint": "F4007",
+        "mdi": "material-symbol-battery-android-frame-bolt"
+      },
+      {
+        "name": "Battery Fault",
+        "codepoint": "F4008",
+        "mdi": "material-symbol-battery-error"
+      },
+      {
+        "name": "Battery Full Indicator",
+        "codepoint": "F4009",
+        "mdi": "material-symbol-battery-android-frame-full"
+      },
+      {
+        "name": "Battery Healthy",
+        "codepoint": "F400A",
+        "mdi": "material-symbol-battery-status-good"
+      },
+      {
+        "name": "Battery Replacement",
+        "codepoint": "F400B",
+        "mdi": "material-symbol-battery-change"
+      },
+      {
+        "name": "Boiler Controller",
+        "codepoint": "F400C",
+        "mdi": "material-symbol-nest-heat-link-e"
+      },
+      {
+        "name": "Built-in Dishwasher",
+        "codepoint": "F400D",
+        "mdi": "material-symbol-dishwasher-gen"
+      },
+      {
+        "name": "Built-in Microwave",
+        "codepoint": "F400E",
+        "mdi": "material-symbol-microwave-gen"
+      },
+      {
+        "name": "Built-in Oven",
+        "codepoint": "F400F",
+        "mdi": "material-symbol-oven-gen"
+      },
+      {
+        "name": "Carbon Dioxide Sensor",
+        "codepoint": "F4010",
+        "mdi": "material-symbol-co2"
+      },
+      {
+        "name": "Carbon Monoxide Alarm",
+        "codepoint": "F4011",
+        "mdi": "material-symbol-detector-co"
+      },
+      {
+        "name": "Charger",
+        "codepoint": "F4012",
+        "mdi": "material-symbol-charger"
+      },
+      {
+        "name": "Closed Blinds",
+        "codepoint": "F4013",
+        "mdi": "material-symbol-blinds-closed"
+      },
+      {
+        "name": "Compact Smart Speaker",
+        "codepoint": "F4014",
+        "mdi": "material-symbol-nest-mini"
+      },
+      {
+        "name": "Connected Air Purifier",
+        "codepoint": "F4015",
+        "mdi": "material-symbol-air-purifier-gen"
+      },
+      {
+        "name": "Connected Smoke Detector",
+        "codepoint": "F4016",
+        "mdi": "material-symbol-nest-protect"
+      },
+      {
+        "name": "Cooker Hood",
+        "codepoint": "F4017",
+        "mdi": "material-symbol-range-hood"
+      },
+      {
+        "name": "Cooking",
+        "codepoint": "F4018",
+        "mdi": "material-symbol-cooking"
+      },
+      {
+        "name": "Cooling Mode",
+        "codepoint": "F4019",
+        "mdi": "material-symbol-mode-cool"
+      },
+      {
+        "name": "Cooling Off",
+        "codepoint": "F401A",
+        "mdi": "material-symbol-mode-cool-off"
+      },
+      {
+        "name": "Defrost Mode",
+        "codepoint": "F401B",
+        "mdi": "material-symbol-hvac-max-defrost"
+      },
+      {
+        "name": "Detector Alarm",
+        "codepoint": "F401C",
+        "mdi": "material-symbol-detector-alarm"
+      },
+      {
+        "name": "Detector Low Battery",
+        "codepoint": "F401D",
+        "mdi": "material-symbol-detector-battery"
+      },
+      {
+        "name": "Detector Offline",
+        "codepoint": "F401E",
+        "mdi": "material-symbol-detector-offline"
+      },
+      {
+        "name": "Detector Status",
+        "codepoint": "F401F",
+        "mdi": "material-symbol-detector-status"
+      },
+      {
+        "name": "Device Controller",
+        "codepoint": "F4020",
+        "mdi": "material-symbol-controller-gen"
+      },
+      {
+        "name": "Discover Wi-Fi",
+        "codepoint": "F4021",
+        "mdi": "material-symbol-wifi-find"
+      },
+      {
+        "name": "Door Contact Sensor",
+        "codepoint": "F4022",
+        "mdi": "material-symbol-door-sensor"
+      },
+      {
+        "name": "Door Sensor",
+        "codepoint": "F4023",
+        "mdi": "material-symbol-sensor-door"
+      },
+      {
+        "name": "Doorbell Chime",
+        "codepoint": "F4024",
+        "mdi": "material-symbol-doorbell-chime"
+      },
+      {
+        "name": "Doorbell Visitor",
+        "codepoint": "F4025",
+        "mdi": "material-symbol-nest-doorbell-visitor"
+      },
+      {
+        "name": "Eco Thermostat Mode",
+        "codepoint": "F4026",
+        "mdi": "material-symbol-nest-farsight-eco"
+      },
+      {
+        "name": "Electrical Energy",
+        "codepoint": "F4027",
+        "mdi": "material-symbol-electric-bolt"
+      },
+      {
+        "name": "Emergency Heat",
+        "codepoint": "F4028",
+        "mdi": "material-symbol-emergency-heat"
+      },
+      {
+        "name": "Energy Monitor",
+        "codepoint": "F4029",
+        "mdi": "material-symbol-energy"
+      },
+      {
+        "name": "Energy Saving",
+        "codepoint": "F402A",
+        "mdi": "material-symbol-energy-savings-leaf"
+      },
+      {
+        "name": "Energy Savings Programme",
+        "codepoint": "F402B",
+        "mdi": "material-symbol-energy-program-saving"
+      },
+      {
+        "name": "Floodlight Camera",
+        "codepoint": "F402C",
+        "mdi": "material-symbol-nest-cam-floodlight"
+      },
+      {
+        "name": "Focused Airflow",
+        "codepoint": "F402D",
+        "mdi": "material-symbol-fan-focus"
+      },
+      {
+        "name": "Garage Ready",
+        "codepoint": "F402E",
+        "mdi": "material-symbol-garage-check"
+      },
+      {
+        "name": "Heat Pump Balance",
+        "codepoint": "F402F",
+        "mdi": "material-symbol-heat-pump-balance"
+      },
+      {
+        "name": "Heating Mode",
+        "codepoint": "F4030",
+        "mdi": "material-symbol-mode-heat"
+      },
+      {
+        "name": "Heating Off",
+        "codepoint": "F4031",
+        "mdi": "material-symbol-mode-heat-off"
+      },
+      {
+        "name": "High Humidity",
+        "codepoint": "F4032",
+        "mdi": "material-symbol-humidity-high"
+      },
+      {
+        "name": "Home Garage",
+        "codepoint": "F4033",
+        "mdi": "material-symbol-garage-home"
+      },
+      {
+        "name": "Home Wi-Fi",
+        "codepoint": "F4034",
+        "mdi": "material-symbol-wifi-home"
+      },
+      {
+        "name": "Hotspot Off",
+        "codepoint": "F4035",
+        "mdi": "material-symbol-wifi-tethering-off"
+      },
+      {
+        "name": "Indirect Airflow",
+        "codepoint": "F4036",
+        "mdi": "material-symbol-fan-indirect"
+      },
+      {
+        "name": "Indoor Air Quality",
+        "codepoint": "F4037",
+        "mdi": "material-symbol-aq-indoor"
+      },
+      {
+        "name": "Indoor Camera",
+        "codepoint": "F4038",
+        "mdi": "material-symbol-nest-cam-indoor"
+      },
+      {
+        "name": "Indoor Humidity",
+        "codepoint": "F4039",
+        "mdi": "material-symbol-humidity-indoor"
+      },
+      {
+        "name": "Laundry Machine",
+        "codepoint": "F403A",
+        "mdi": "material-symbol-laundry"
+      },
+      {
+        "name": "Light Rain",
+        "codepoint": "F403B",
+        "mdi": "material-symbol-rainy-light"
+      },
+      {
+        "name": "Locator Tag",
+        "codepoint": "F403C",
+        "mdi": "material-symbol-nest-locator-tag"
+      },
+      {
+        "name": "Low Humidity",
+        "codepoint": "F403D",
+        "mdi": "material-symbol-humidity-low"
+      },
+      {
+        "name": "Lower Setpoint",
+        "codepoint": "F403E",
+        "mdi": "material-symbol-thermostat-arrow-down"
+      },
+      {
+        "name": "Medium Humidity",
+        "codepoint": "F403F",
+        "mdi": "material-symbol-humidity-mid"
+      },
+      {
+        "name": "Mesh Wi-Fi Point",
+        "codepoint": "F4040",
+        "mdi": "material-symbol-nest-wifi-point"
+      },
+      {
+        "name": "Mesh Wi-Fi Router",
+        "codepoint": "F4041",
+        "mdi": "material-symbol-nest-wifi-pro"
+      },
+      {
+        "name": "Motion Alert",
+        "codepoint": "F4042",
+        "mdi": "material-symbol-motion-sensor-alert"
+      },
+      {
+        "name": "Multi-room Audio",
+        "codepoint": "F4043",
+        "mdi": "material-symbol-nest-multi-room"
+      },
+      {
+        "name": "Multicooker",
+        "codepoint": "F4044",
+        "mdi": "material-symbol-multicooker"
+      },
+      {
+        "name": "Multiple Water Drops",
+        "codepoint": "F4045",
+        "mdi": "material-symbol-water-drops"
+      },
+      {
+        "name": "Network Ping",
+        "codepoint": "F4046",
+        "mdi": "material-symbol-network-ping"
+      },
+      {
+        "name": "Occupancy Sensor",
+        "codepoint": "F4047",
+        "mdi": "material-symbol-sensor-occupied"
+      },
+      {
+        "name": "Open Garage Door",
+        "codepoint": "F4048",
+        "mdi": "material-symbol-garage-door-open"
+      },
+      {
+        "name": "Outdoor Air Quality",
+        "codepoint": "F4049",
+        "mdi": "material-symbol-aq"
+      },
+      {
+        "name": "Outdoor Camera",
+        "codepoint": "F404A",
+        "mdi": "material-symbol-nest-cam-outdoor"
+      },
+      {
+        "name": "Personal Lock",
+        "codepoint": "F404B",
+        "mdi": "material-symbol-lock-person"
+      },
+      {
+        "name": "Power Input",
+        "codepoint": "F404C",
+        "mdi": "material-symbol-power-input"
+      },
+      {
+        "name": "Power Off",
+        "codepoint": "F404D",
+        "mdi": "material-symbol-power-off"
+      },
+      {
+        "name": "Raise Setpoint",
+        "codepoint": "F404E",
+        "mdi": "material-symbol-thermostat-arrow-up"
+      },
+      {
+        "name": "Relative Humidity",
+        "codepoint": "F404F",
+        "mdi": "material-symbol-humidity-percentage"
+      },
+      {
+        "name": "Remote Settings",
+        "codepoint": "F4050",
+        "mdi": "material-symbol-settings-remote"
+      },
+      {
+        "name": "Remote Temperature Sensor",
+        "codepoint": "F4051",
+        "mdi": "material-symbol-nest-thermostat-sensor"
+      },
+      {
+        "name": "Room Settings",
+        "codepoint": "F4052",
+        "mdi": "material-symbol-room-preferences"
+      },
+      {
+        "name": "Round Thermostat",
+        "codepoint": "F4053",
+        "mdi": "material-symbol-nest-thermostat"
+      },
+      {
+        "name": "Router Offline",
+        "codepoint": "F4054",
+        "mdi": "material-symbol-router-off"
+      },
+      {
+        "name": "Scene Control",
+        "codepoint": "F4055",
+        "mdi": "material-symbol-scene"
+      },
+      {
+        "name": "Security Contact Sensor",
+        "codepoint": "F4056",
+        "mdi": "material-symbol-nest-detect"
+      },
+      {
+        "name": "Security Hub",
+        "codepoint": "F4057",
+        "mdi": "material-symbol-nest-secure-alarm"
+      },
+      {
+        "name": "Sensors Offline",
+        "codepoint": "F4058",
+        "mdi": "material-symbol-sensors-off"
+      },
+      {
+        "name": "Siren",
+        "codepoint": "F4059",
+        "mdi": "material-symbol-siren"
+      },
+      {
+        "name": "Siren Armed",
+        "codepoint": "F405A",
+        "mdi": "material-symbol-siren-check"
+      },
+      {
+        "name": "Siren Open",
+        "codepoint": "F405B",
+        "mdi": "material-symbol-siren-open"
+      },
+      {
+        "name": "Siren Unknown",
+        "codepoint": "F405C",
+        "mdi": "material-symbol-siren-question"
+      },
+      {
+        "name": "Sliding Door",
+        "codepoint": "F405D",
+        "mdi": "material-symbol-door-sliding"
+      },
+      {
+        "name": "Smart Button",
+        "codepoint": "F405E",
+        "mdi": "material-symbol-smart-button"
+      },
+      {
+        "name": "Smart Display",
+        "codepoint": "F405F",
+        "mdi": "material-symbol-smart-display"
+      },
+      {
+        "name": "Smart Outlet",
+        "codepoint": "F4060",
+        "mdi": "material-symbol-smart-outlet"
+      },
+      {
+        "name": "Smart Screen",
+        "codepoint": "F4061",
+        "mdi": "material-symbol-smart-screen"
+      },
+      {
+        "name": "Smart Speaker",
+        "codepoint": "F4062",
+        "mdi": "material-symbol-nest-audio"
+      },
+      {
+        "name": "Smart Video Doorbell",
+        "codepoint": "F4063",
+        "mdi": "material-symbol-doorbell-3p"
+      },
+      {
+        "name": "Smoke Alarm",
+        "codepoint": "F4064",
+        "mdi": "material-symbol-detector-smoke"
+      },
+      {
+        "name": "Standby Mode",
+        "codepoint": "F4065",
+        "mdi": "material-symbol-mode-standby"
+      },
+      {
+        "name": "Switch Panel",
+        "codepoint": "F4066",
+        "mdi": "material-symbol-switches"
+      },
+      {
+        "name": "Timed Energy Programme",
+        "codepoint": "F4067",
+        "mdi": "material-symbol-energy-program-time-used"
+      },
+      {
+        "name": "Timed Lock",
+        "codepoint": "F4068",
+        "mdi": "material-symbol-lock-clock"
+      },
+      {
+        "name": "Timer Off",
+        "codepoint": "F4069",
+        "mdi": "material-symbol-timer-off"
+      },
+      {
+        "name": "Timer Paused",
+        "codepoint": "F406A",
+        "mdi": "material-symbol-timer-pause"
+      },
+      {
+        "name": "Timer Running",
+        "codepoint": "F406B",
+        "mdi": "material-symbol-timer-play"
+      },
+      {
+        "name": "Urgent Motion Alert",
+        "codepoint": "F406C",
+        "mdi": "material-symbol-motion-sensor-urgent"
+      },
+      {
+        "name": "Ventilation Mode",
+        "codepoint": "F406D",
+        "mdi": "material-symbol-mode-fan-2"
+      },
+      {
+        "name": "VOC Monitor",
+        "codepoint": "F406E",
+        "mdi": "material-symbol-water-voc"
+      },
+      {
+        "name": "Voice Shortcut",
+        "codepoint": "F406F",
+        "mdi": "material-symbol-quick-phrases"
+      },
+      {
+        "name": "Wall Switch Off",
+        "codepoint": "F4070",
+        "mdi": "material-symbol-switch-off"
+      },
+      {
+        "name": "Wall-mounted Camera",
+        "codepoint": "F4071",
+        "mdi": "material-symbol-nest-cam-wall-mount"
+      },
+      {
+        "name": "Water Conductivity",
+        "codepoint": "F4072",
+        "mdi": "material-symbol-water-ec"
+      },
+      {
+        "name": "Water Heater",
+        "codepoint": "F4073",
+        "mdi": "material-symbol-water-heater"
+      },
+      {
+        "name": "Water Leak",
+        "codepoint": "F4074",
+        "mdi": "material-symbol-water-damage"
+      },
+      {
+        "name": "Water Loss",
+        "codepoint": "F4075",
+        "mdi": "material-symbol-water-loss"
+      },
+      {
+        "name": "Water pH",
+        "codepoint": "F4076",
+        "mdi": "material-symbol-water-ph"
+      },
+      {
+        "name": "Water Tap",
+        "codepoint": "F4077",
+        "mdi": "material-symbol-faucet"
+      },
+      {
+        "name": "Water Valve",
+        "codepoint": "F4078",
+        "mdi": "material-symbol-valve"
+      },
+      {
+        "name": "Wi-Fi Device",
+        "codepoint": "F4079",
+        "mdi": "material-symbol-wifi-device"
+      },
+      {
+        "name": "Wi-Fi Setup Mode",
+        "codepoint": "F407A",
+        "mdi": "material-symbol-wifi-protected-setup"
+      },
+      {
+        "name": "Window Contact Sensor",
+        "codepoint": "F407B",
+        "mdi": "material-symbol-sensor-window"
+      },
+      {
+        "name": "Window Sensor",
+        "codepoint": "F407C",
+        "mdi": "material-symbol-window-sensor"
+      },
+      {
+        "name": "Wired Camera",
+        "codepoint": "F407D",
+        "mdi": "material-symbol-nest-cam-wired-stand"
+      },
+      {
+        "name": "Travel",
+        "codepoint": "F407E",
+        "mdi": "material-symbol-travel"
+      },
+      {
+        "name": "Connecting Airports",
+        "codepoint": "F407F",
+        "mdi": "material-symbol-connecting-airports"
+      },
+      {
+        "name": "Airplane Mode Inactive",
+        "codepoint": "F4080",
+        "mdi": "material-symbol-airplanemode-inactive"
       }
     ],
     "domain_defaults": {
@@ -9749,11 +12033,14 @@
           "guition-esp32-p4-jc1060p470",
           "guition-esp32-p4-jc1060p470-v2",
           "guition-esp32-p4-jc4880p443",
+          "guition-esp32-p4-jc4880p443-v3",
           "guition-esp32-p4-jc8012p4a1",
           "guition-esp32-p4-jc8012p4a1-v2",
           "guition-esp32-p4-jc8012p4a1-v3",
           "esp32-p4-86",
-          "guition-esp32-s3-4848s040"
+          "esp32-p4-86-v3",
+          "guition-esp32-s3-4848s040",
+          "guition-esp32-p4-jc1060p470-v3"
         ]
       }
     },

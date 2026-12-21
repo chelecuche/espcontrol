@@ -291,13 +291,14 @@ class PlaybackControl {
     return command_;
   }
 
-  void observe(const std::string &entity, const std::string &state, uint32_t now) {
+  void observe(const std::string &entity, const std::string &state, uint32_t now,
+               bool can_resume = true) {
     expire(now);
     if (entity != entity_) { reset(); return; }
     if (state == "paused") {
       if (command_ == PlaybackCommand::PAUSE) {
-        retained_ = true;
-        command_ = PlaybackCommand::NONE;
+        retained_ = can_resume;
+        cancel_pending();
       }
     } else if (state == "playing" || state == "buffering") {
       if (command_ != PlaybackCommand::PAUSE) reset();
@@ -339,14 +340,14 @@ class PlaybackControl {
 struct PolicyInput {
   bool enabled{false}, media_playing{false}, entity_configured{false};
   bool attribute_conditions_match{true}, hide_external_input{false}, external_input_active{false};
-  bool schedule_blocks{false}, alarm_takeover_active{false}, voice_interaction_active{false};
+  bool schedule_blocks{false}, alarm_takeover_active{false};
 };
 inline bool policy_allows_feature(const PolicyInput &i) {
   return i.enabled && i.entity_configured && i.attribute_conditions_match && !(i.hide_external_input && i.external_input_active);
 }
 inline bool policy_allows_download(const PolicyInput &i) { return policy_allows_feature(i); }
 inline bool policy_allows_display(const PolicyInput &i) {
-  return policy_allows_feature(i) && i.media_playing && !i.schedule_blocks && !i.alarm_takeover_active && !i.voice_interaction_active;
+  return policy_allows_feature(i) && i.media_playing && !i.schedule_blocks && !i.alarm_takeover_active;
 }
 inline bool feature_allowed(bool enabled, bool entity_configured, bool conditions_match,
                             bool hide_external_input, bool external_input_active) {
@@ -361,7 +362,7 @@ inline bool feature_allowed(bool enabled, bool entity_configured, bool condition
 inline bool display_allowed(bool enabled, bool media_playing, bool entity_configured,
                             bool conditions_match, bool hide_external_input,
                             bool external_input_active, bool schedule_blocks,
-                            bool alarm_active, bool voice_active) {
+                            bool alarm_active) {
   PolicyInput input;
   input.enabled = enabled;
   input.media_playing = media_playing;
@@ -371,7 +372,6 @@ inline bool display_allowed(bool enabled, bool media_playing, bool entity_config
   input.external_input_active = external_input_active;
   input.schedule_blocks = schedule_blocks;
   input.alarm_takeover_active = alarm_active;
-  input.voice_interaction_active = voice_active;
   return policy_allows_display(input);
 }
 
@@ -383,16 +383,19 @@ struct Layout {
   int title_max_lines{0};
 };
 inline bool rotation_is_landscape(const std::string &slug, const std::string &rotation) {
-  return slug == "guition-esp32-p4-jc4880p443" ? rotation == "90" || rotation == "270"
-                                                : rotation == "0" || rotation == "180";
+  const bool portrait_panel = slug == "guition-esp32-p4-jc4880p443" ||
+                              slug == "guition-esp32-p4-jc4880p443-v3";
+  return portrait_panel ? rotation == "90" || rotation == "270"
+                        : rotation == "0" || rotation == "180";
 }
 inline Layout cover_art_layout(const std::string &slug, const std::string &rotation,
                                int screen_width, int screen_height, int art_size, int title_height) {
   const bool landscape = rotation_is_landscape(slug, rotation);
-  if (slug == "guition-esp32-p4-jc1060p470" || slug == "guition-esp32-p4-jc1060p470-v2") return landscape
+  if (slug == "guition-esp32-p4-jc1060p470" || slug == "guition-esp32-p4-jc1060p470-v2" ||
+      slug == "guition-esp32-p4-jc1060p470-v3") return landscape
     ? Layout{1024,600,0,0,600,585,0,439,600,615,24,377,440,332,0,true,4}
     : Layout{600,1024,0,0,600,0,600,600,424,30,634,540,360,162,0,true};
-  if (slug == "guition-esp32-p4-jc4880p443") return landscape
+  if (slug == "guition-esp32-p4-jc4880p443" || slug == "guition-esp32-p4-jc4880p443-v3") return landscape
     ? Layout{800,480,0,0,480,480,0,320,480,504,34,272,330,207,0,true,3}
     : Layout{480,800,0,0,480,0,480,480,320,24,514,324,262,130,0,true};
   if (slug == "guition-esp32-p4-jc8012p4a1" || slug == "guition-esp32-p4-jc8012p4a1-v2" ||
@@ -401,7 +404,8 @@ inline Layout cover_art_layout(const std::string &slug, const std::string &rotat
     : Layout{800,1280,0,0,800,0,800,800,480,40,834,720,422,216,0,true};
   art_size = std::max(1, std::min(art_size, std::min(screen_width, screen_height)));
   int x = std::max(0, (screen_width - art_size) / 2), y = std::max(0, (screen_height - art_size) / 2);
-  const int title_max_lines = slug == "guition-esp32-s3-4848s040" || slug == "esp32-p4-86" ? 3 : 0;
+  const int title_max_lines = slug == "guition-esp32-s3-4848s040" || slug == "esp32-p4-86" ||
+                              slug == "esp32-p4-86-v3" ? 3 : 0;
   return Layout{screen_width,screen_height,x,y,art_size,x,y,art_size,art_size,x,y,art_size,art_size,
                 title_height,art_size >= 700 ? 36 : 24,false,title_max_lines};
 }
@@ -411,7 +415,10 @@ struct PlaybackButtonLayout {
 inline PlaybackButtonLayout playback_button_layout(const Layout &layout, int title_line_height = 0,
                                                    int title_line_space = 0) {
   const int short_side = std::min(layout.screen_width, layout.screen_height);
-  const int size = std::clamp(short_side / 5, 80, 112);
+  const int default_size = std::clamp(short_side / 5, 80, 112);
+  const int size = layout.screen_width == 720 && layout.screen_height == 720
+      ? 144
+      : short_side == 480 && layout.split ? 112 : default_size;
   const int margin = std::clamp(short_side / 20, 24, 40);
   int width = layout.panel_width;
   int height = layout.panel_height;
@@ -433,6 +440,21 @@ inline PlaybackButtonLayout playback_button_layout(const Layout &layout, int tit
   // The button's reserved band supplies the bottom spacing on square screens.
   const int bottom_padding = layout.title_max_lines > 0 ? 0 : layout.panel_padding;
   return {size, margin, width, height, title_height, bottom_padding};
+}
+
+struct TrackControlsLayout {
+  int width, height, panel_y, panel_height;
+};
+inline TrackControlsLayout track_controls_layout(const Layout &layout, const PlaybackButtonLayout &playback) {
+  const bool portrait = layout.split && layout.screen_height > layout.screen_width;
+  // Leave room for a title, artist and elapsed time above either control in portrait.
+  const int height = portrait ? playback.size * 3 / 4 : playback.size;
+  const int panel_y = portrait ? layout.art_y + layout.art_size + playback.margin / 2 : layout.panel_y;
+  const int panel_height = portrait
+      ? std::min(layout.panel_height, layout.screen_height - panel_y -
+                 std::max(height + 2 * playback.margin, playback.size + playback.margin))
+      : playback.panel_height;
+  return {height * 5 / 2, height, panel_y, panel_height};
 }
 
 inline int artist_height_budget(int panel_height, int title_height, int line_height,

@@ -31,6 +31,9 @@ globals:
   - id: schedule_mode_clock
     type: bool
     initial_value: 'false'
+  - id: timed_schedule_was_night
+    type: bool
+    initial_value: 'false'
   - id: screen_schedule_sensor_entity_migrated
     type: bool
     restore_value: true
@@ -66,6 +69,14 @@ globals:
 
 text_sensor:
   - platform: template
+    name: "${entity_screen_active_theme}"
+    id: screen_active_theme
+    entity_category: diagnostic
+    icon: "mdi:theme-light-dark"
+    web_server:
+      sorting_group_id: sg_brightness
+
+  - platform: template
     name: "${entity_screen_sunrise}"
     id: sunrise_time_sensor
     entity_category: diagnostic
@@ -89,6 +100,21 @@ esphome:
     # replace this initialization during ESPHome package merging.
     - priority: -190
       then:
+        - lambda: |-
+            // Read the persisted index before replacing the obsolete Sun
+            // value; ESPHome discards out-of-range indexes during setup.
+            size_t old_index;
+            auto preference = id(screen_theme_mode).make_entity_preference<size_t>();
+            ThemeSettings migrated;
+            if (preference.load(&old_index) && migrate_legacy_theme_index(old_index, migrated)) {
+              auto method = id(screen_theme_auto_method).make_call();
+              method.set_option("Sunrise / Sunset");
+              method.perform();
+              auto mode = id(screen_theme_mode).make_call();
+              mode.set_option("Auto");
+              mode.perform();
+              global_preferences->sync();
+            }
         - lambda: |-
             if (!id(screen_schedule_sensor_entity_migrated)) {
               auto call = id(screen_schedule_sensor_entity).make_call();
@@ -143,6 +169,11 @@ esphome:
                 (int) id(schedule_off_hour).state,
                 id(screen_schedule_sensor_activation).current_option());
         - script.execute: screen_schedule_boot_guard
+    - priority: -110
+      then:
+        # The timezone boot hook runs at -100. Resolve after it so scheduled
+        # and solar modes use the device's configured local clock.
+        - script.execute: theme_settings_refresh
 
 # =============================================================================
 # USER-CONFIGURABLE ENTITIES
@@ -206,7 +237,52 @@ switch:
           else:
             - script.execute: backlight_apply_brightness
 
+  - platform: template
+    name: "Screen: Resume at Schedule On Hour"
+    id: schedule_resume_manual_sleep
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    entity_category: config
+    icon: "mdi:alarm-check"
+    web_server:
+      sorting_group_id: sg_brightness
+
 select:
+  - platform: template
+    name: "${entity_screen_theme_mode}"
+    id: screen_theme_mode
+    entity_category: config
+    icon: "mdi:theme-light-dark"
+    optimistic: true
+    restore_value: true
+    initial_option: "Dark"
+    options:
+      - "Dark"
+      - "Light"
+      - "Auto"
+    web_server:
+      sorting_group_id: sg_brightness
+    on_value:
+      then:
+        - script.execute: theme_settings_refresh
+
+  - platform: template
+    name: "${entity_screen_theme_auto_method}"
+    id: screen_theme_auto_method
+    entity_category: config
+    icon: "mdi:clock-outline"
+    optimistic: true
+    restore_value: true
+    initial_option: "Time"
+    options:
+      - "Time"
+      - "Sunrise / Sunset"
+    web_server:
+      sorting_group_id: sg_brightness
+    on_value:
+      then:
+        - script.execute: theme_settings_refresh
+
   - platform: template
     name: "${entity_screen_brightness_mode}"
     id: brightness_mode
@@ -293,6 +369,52 @@ select:
         - script.execute: screen_schedule_check
 
 text:
+  - platform: template
+    name: "${entity_screen_theme_light_start}"
+    id: screen_theme_light_start
+    restore_value: true
+    initial_value: "07:00"
+    min_length: 5
+    max_length: 5
+    mode: text
+    entity_category: config
+    icon: "mdi:weather-sunny"
+    update_interval: never
+    web_server:
+      sorting_group_id: sg_brightness
+    set_action:
+      - lambda: |-
+          int minute;
+          if (!parse_theme_time(x, minute)) {
+            ESP_LOGW("theme", "Rejected invalid Light start time: %s", x.c_str());
+            return;
+          }
+          id(screen_theme_light_start).publish_state(x);
+          id(theme_settings_refresh).execute();
+
+  - platform: template
+    name: "${entity_screen_theme_dark_start}"
+    id: screen_theme_dark_start
+    restore_value: true
+    initial_value: "20:00"
+    min_length: 5
+    max_length: 5
+    mode: text
+    entity_category: config
+    icon: "mdi:weather-night"
+    update_interval: never
+    web_server:
+      sorting_group_id: sg_brightness
+    set_action:
+      - lambda: |-
+          int minute;
+          if (!parse_theme_time(x, minute)) {
+            ESP_LOGW("theme", "Rejected invalid Dark start time: %s", x.c_str());
+            return;
+          }
+          id(screen_theme_dark_start).publish_state(x);
+          id(theme_settings_refresh).execute();
+
   # Kept separate from the screensaver presence entity so sensor-driven night
   # schedules can follow a different Home Assistant sensor.
   - platform: template
@@ -368,8 +490,9 @@ text:
                         id(clock_overlay_enabled).state);
             then:
               - lambda: |-
-                  apply_clock_screensaver_text_color(
-                      id(clock_label), id(schedule_clock_text_color).state);
+                  if (id(espcontrol_app).display().current_mode_is(espcontrol::DisplayMode::CLOCK)) {
+                    id(clock_screensaver_refresh_presentation).execute();
+                  }
                   apply_clock_screensaver_text_color(
                       id(clock_image_overlay_label), id(schedule_clock_text_color).state);
 
@@ -413,6 +536,52 @@ text:
 
 number:
   - platform: template
+    name: "${entity_screen_theme_sunrise_offset}"
+    id: screen_theme_sunrise_offset
+    min_value: -180
+    max_value: 180
+    step: 1
+    initial_value: 0
+    restore_value: true
+    unit_of_measurement: min
+    entity_category: config
+    icon: "mdi:weather-sunset-up"
+    web_server:
+      sorting_group_id: sg_brightness
+    set_action:
+      - lambda: |-
+          int offset;
+          if (!parse_theme_sun_offset(x, offset)) {
+            ESP_LOGW("theme", "Rejected invalid sunrise offset: %.1f", x);
+            return;
+          }
+          id(screen_theme_sunrise_offset).publish_state(x);
+          id(theme_settings_refresh).execute();
+
+  - platform: template
+    name: "${entity_screen_theme_sunset_offset}"
+    id: screen_theme_sunset_offset
+    min_value: -180
+    max_value: 180
+    step: 1
+    initial_value: 0
+    restore_value: true
+    unit_of_measurement: min
+    entity_category: config
+    icon: "mdi:weather-sunset-down"
+    web_server:
+      sorting_group_id: sg_brightness
+    set_action:
+      - lambda: |-
+          int offset;
+          if (!parse_theme_sun_offset(x, offset)) {
+            ESP_LOGW("theme", "Rejected invalid sunset offset: %.1f", x);
+            return;
+          }
+          id(screen_theme_sunset_offset).publish_state(x);
+          id(theme_settings_refresh).execute();
+
+  - platform: template
     name: "${entity_screen_schedule_on_hour}"
     internal: true
     id: schedule_on_hour
@@ -428,6 +597,7 @@ number:
       sorting_group_id: sg_brightness
     on_value:
       then:
+        - globals.set: { id: timed_schedule_was_night, value: 'false' }
         - script.execute: screen_schedule_check
 
   - platform: template
@@ -446,6 +616,7 @@ number:
       sorting_group_id: sg_brightness
     on_value:
       then:
+        - globals.set: { id: timed_schedule_was_night, value: 'false' }
         - script.execute: screen_schedule_check
 
   - platform: template
@@ -559,9 +730,9 @@ number:
     name: "${entity_screen_daytime_brightness}"
     internal: true
     id: brightness_day
-    min_value: 10
+    min_value: 1
     max_value: 100
-    step: 5
+    step: 1
     initial_value: 100
     optimistic: true
     restore_value: true
@@ -578,9 +749,9 @@ number:
     name: "${entity_screen_nighttime_brightness}"
     internal: true
     id: brightness_night
-    min_value: 10
+    min_value: 1
     max_value: 100
-    step: 5
+    step: 1
     initial_value: 75
     optimistic: true
     restore_value: true
@@ -598,6 +769,35 @@ number:
 # =============================================================================
 
 script:
+  - id: theme_settings_refresh
+    mode: restart
+    then:
+      - lambda: |-
+          ThemeSettings settings;
+          settings.mode = parse_theme_mode(id(screen_theme_mode).current_option());
+          settings.auto_method = parse_theme_auto_method(id(screen_theme_auto_method).current_option());
+          // Invalid restored values keep the documented defaults. New writes
+          // are rejected by the text entities above.
+          parse_theme_time(id(screen_theme_light_start).state, settings.light_start);
+          parse_theme_time(id(screen_theme_dark_start).state, settings.dark_start);
+          bool offsets_valid = true;
+          if (id(screen_theme_sunrise_offset).has_state())
+            offsets_valid &= parse_theme_sun_offset(id(screen_theme_sunrise_offset).state, settings.sunrise_offset);
+          if (id(screen_theme_sunset_offset).has_state())
+            offsets_valid &= parse_theme_sun_offset(id(screen_theme_sunset_offset).state, settings.sunset_offset);
+          auto now = panel_time_or_fallback(id(panel_time).now(), id(homeassistant_time).now());
+          ThemeConditions conditions;
+          conditions.time_valid = now.is_valid();
+          if (conditions.time_valid) conditions.local_minute = now.hour * 60 + now.minute;
+          conditions.sun_valid = id(sunrise_sunset_valid) && offsets_valid;
+          conditions.sunrise_minute = id(sunrise_hour) * 60 + id(sunrise_minute);
+          conditions.sunset_minute = id(sunset_hour) * 60 + id(sunset_minute);
+          apply_theme_resolution(current_theme_resolver(), settings, conditions);
+          const char *active = current_theme_resolver().effective == EffectiveTheme::LIGHT
+                                   ? "Light" : "Dark";
+          if (id(screen_active_theme).state != active)
+            id(screen_active_theme).publish_state(active);
+
   # Record the brightness expected from a firmware-owned light call. The
   # Display Backlight state callback uses this to distinguish internal display
   # transitions from a user changing brightness in Home Assistant.
@@ -679,14 +879,10 @@ script:
     mode: restart
     then:
       - script.stop: screen_schedule_wake_timeout_check
-      - lambda: |-
-          id(espcontrol_app).display().clear(
-              espcontrol::DisplayRequestSource::MANUAL_SLEEP);
       - globals.set: { id: manual_wake_ms, value: '0' }
       - script.execute: display_mode_reconcile
       - script.wait: display_mode_apply_transition
-      - script.execute: screensaver_idle_check
-      - script.execute: home_screen_idle_check
+      - script.execute: display_active_finalize
 
   # ---------------------------------------------------------------------------
   # Keep the screen awake during the scheduled night period
@@ -719,6 +915,30 @@ script:
       - script.execute: display_mode_reconcile
       - script.wait: display_mode_apply_transition
 
+  # A fresh manual sleep request consumes any pending boundary before latching.
+  - id: screen_schedule_observe_timed_window
+    mode: single
+    parameters:
+      allow_resume: bool
+    then:
+      - lambda: |-
+          auto now = panel_time_or_fallback(id(panel_time).now(), id(homeassistant_time).now());
+          auto &controller = id(espcontrol_app).display();
+          // Observe the timed window even while another source owns the display.
+          // A sync gap can span the boundary, so hold the last valid observation.
+          if (!id(schedule_enabled).state ||
+              !screen_schedule_time_trigger(id(screen_schedule_trigger).state)) {
+            id(timed_schedule_was_night) = false;
+          } else if (now.is_valid()) {
+            const bool timed_night = !screen_schedule_in_window(
+                now.hour, (int) id(schedule_on_hour).state, (int) id(schedule_off_hour).state);
+            if (id(timed_schedule_was_night) && !timed_night &&
+                allow_resume && id(schedule_resume_manual_sleep).state) {
+              controller.clear(espcontrol::DisplayRequestSource::MANUAL_SLEEP);
+            }
+            id(timed_schedule_was_night) = timed_night;
+          }
+
   # ---------------------------------------------------------------------------
   # Apply the saved screen schedule if local time is valid
   # ---------------------------------------------------------------------------
@@ -750,7 +970,7 @@ script:
             uint32_t timeout_ms = (uint32_t) (timeout_s * 1000.0f);
             if (elapsed >= timeout_ms) id(manual_wake_ms) = 0;
           }
-          id(display_mode_reconcile).execute();
+      - script.execute: display_mode_reconcile
 
   # ---------------------------------------------------------------------------
   # Put the screen back to sleep after a temporary off-hours wake
@@ -897,8 +1117,21 @@ script:
           id(backlight_expected_internal_level_valid) = true;
           auto call = id(display_backlight).turn_on();
           call.set_brightness(target);
-          call.set_transition_length(400);
+          #ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
+          const auto &display = id(espcontrol_app).display();
+          const bool write_output_immediately = display.current_mode_is(espcontrol::DisplayMode::DISPLAY_OFF) &&
+                                                display.target_mode_is(espcontrol::DisplayMode::ACTIVE);
+          #elif defined(USE_ESP32_VARIANT_ESP32P4)
+          const bool write_output_immediately = espcontrol::p4_dashboard_wake().revealing;
+          #else
+          const bool write_output_immediately = false;
+          #endif
+          call.set_transition_length(write_output_immediately ? 0 : 400);
           call.perform();
+          if (write_output_immediately) {
+            // A full LVGL redraw can otherwise delay the next light loop.
+            id(display_backlight).get_output()->write_state(id(display_backlight));
+          }
           id(backlight_force_next_write) = false;
 
   # ---------------------------------------------------------------------------
@@ -924,6 +1157,7 @@ script:
             id(sunset_time_sensor).publish_state(r.sunset_str);
           }
           id(backlight_apply_brightness).execute();
+          id(theme_settings_refresh).execute();
 
 # =============================================================================
 # PERIODIC CHECK (60 seconds)
@@ -950,6 +1184,7 @@ interval:
 
   - interval: 60s
     then:
+      - script.execute: theme_settings_refresh
       - script.execute: screen_schedule_check
       - if:
           condition:

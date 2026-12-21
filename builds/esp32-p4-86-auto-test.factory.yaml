@@ -1,0 +1,8 @@
+# Explicit test target outside the release matrix.
+packages:
+  factory: !include esp32-p4-86.factory.yaml
+
+substitutions:
+  firmware_version: "dev-p4-86-auto"
+  c6_usb_package: esp32_c6_firmware_update_disabled
+  disable_updates: "true"

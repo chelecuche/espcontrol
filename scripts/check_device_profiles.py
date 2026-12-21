@@ -7,10 +7,13 @@ import json
 import re
 from pathlib import Path
 
+import yaml
+
 import device_matrix
 import generate_device_slots
 from device_profiles import (
     ROOT,
+    image_card_package_name,
     load_device_profiles,
     public_device_capabilities,
     public_device_capability,
@@ -34,6 +37,7 @@ PUBLIC_API_ENCRYPTION_PACKAGE = ROOT / "common" / "addon" / "api_encryption_dyna
 PUBLIC_API_ENCRYPTION_REFERENCE = "common/addon/api_encryption_dynamic.yaml"
 LEGACY_OTA_PARTITION_LAYOUTS = {
     "esp32-p4-86": "partitions_32mb_card_images.csv",
+    "esp32-p4-86-v3": "partitions_32mb_card_images.csv",
     "guition-esp32-p4-jc1060p470": "partitions_16mb_card_images.csv",
     "guition-esp32-p4-jc1060p470-v2": "partitions_16mb_card_images.csv",
     "guition-esp32-p4-jc4880p443": "partitions_16mb_card_images.csv",
@@ -125,6 +129,16 @@ def test_s3_exposes_camera_and_media_cover_art(profiles: dict[str, dict]) -> Non
     )
 
 
+def test_s3_exposes_weather_forecasts(profiles: dict[str, dict]) -> None:
+    slug = "guition-esp32-s3-4848s040"
+    disabled = set(web_config(profiles[slug]).get("disabledCardTypes", []))
+    assert "weather_forecast" not in disabled, f"{slug}: Today and Tomorrow forecasts must be available"
+    device = S3_DEVICE_YAML.read_text(encoding="utf-8")
+    assert "-DESPCONTROL_DISABLE_WEATHER_FORECAST=1" not in device, (
+        f"{slug}: firmware must retain forecast modes and request Home Assistant forecasts"
+    )
+
+
 def test_public_device_capabilities(profile_slugs: list[str]) -> None:
     expected = public_device_capabilities()
     actual = read_json(DEVICE_CAPABILITIES_JSON)
@@ -176,6 +190,10 @@ def test_generated_web(profiles: dict[str, dict]) -> None:
     assert '\\"device_slug\\"' in server and "ESPCONTROL_DEVICE_PROFILE" in server, (
         "firmware metadata endpoint does not expose the shared web profile"
     )
+    assert 'request->url_to(url_buf) != "/espcontrol/editor.js"' in server, "firmware must serve the local editor bridge"
+    assert 'new URL("https://jtenniswood.github.io/espcontrol/webserver/www.js")' in server, (
+        "the local bridge must keep hosted editor updates available"
+    )
     for slug in profiles:
         dev = (ROOT / "devices" / slug / "dev.yaml").read_text(encoding="utf-8")
         assert 'js_include: "../../docs/public/webserver/embedded/www.js"' in dev, (
@@ -185,8 +203,8 @@ def test_generated_web(profiles: dict[str, dict]) -> None:
             build = (ROOT / "builds" / f"{slug}{suffix}").read_text(encoding="utf-8")
             assert 'docs/public/webserver/embedded/www.js"' in build, f"{slug}{suffix}: firmware does not embed its offline editor"
         factory = (ROOT / "builds" / f"{slug}.factory.yaml").read_text(encoding="utf-8")
-        assert "webserver/www.js?device=${device_slug}&v=${firmware_version}" in factory, (
-            f"{slug}.factory.yaml: release firmware does not request its compatible hosted editor"
+        assert 'js_url: "/espcontrol/editor.js?device=${device_slug}&v=${firmware_version}' in factory, (
+            f"{slug}.factory.yaml: release firmware must load its compatible editor through the local bridge"
         )
 
 
@@ -217,13 +235,16 @@ def test_s3_low_heap_policy() -> None:
     artwork = S3_ARTWORK_TRANSFER_CPP.read_text(encoding="utf-8")
     server = WEB_SERVER_IDF_CPP.read_text(encoding="utf-8")
 
-    for option in (
-        'CONFIG_SPIRAM_USE_MALLOC: "y"',
-        'CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL: "4096"',
-        'CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL: "32768"',
-        'CONFIG_ESP32S3_DATA_CACHE_LINE_64B: "y"',
-    ):
-        assert option in device, f"S3 device profile is missing {option}"
+    options = local_sdkconfig_options(S3_DEVICE_YAML)
+    for key, expected in {
+        "CONFIG_SPIRAM_USE_MALLOC": "y",
+        "CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL": "4096",
+        "CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL": "32768",
+        "CONFIG_ESP32S3_DATA_CACHE_LINE_64B": "y",
+    }.items():
+        value = options.get(key)
+        actual = "y" if value is True else "n" if value is False else str(value)
+        assert actual == expected, f"S3 device profile requires {key}={expected}"
     assert "loop_task_stack_size: 16384" in device, (
         "S3 loop task must retain enough stack for display transitions"
     )
@@ -236,47 +257,79 @@ def test_s3_low_heap_policy() -> None:
     assert "falling back to internal RAM" in artwork and "config.buffer_size = HTTP_CLIENT_BUFFER_SIZE" in artwork, (
         "S3 artwork transfer must retain an internal-stack fallback and bounded HTTP buffer"
     )
-    conditional = server.split("#if defined(CONFIG_IDF_TARGET_ESP32S3)", 1)[1].split("#endif", 1)[0]
+    conditional, shared = server.split("#if defined(CONFIG_IDF_TARGET_ESP32S3)", 1)[1].split("#endif", 1)
     s3_server, p4_server = conditional.split("#else", 1)
-    assert "config.stack_size = 12288;" in s3_server and "config.max_open_sockets = 3;" in s3_server, (
-        "S3 web server policy must use the reduced stack and socket count"
+    assert "config.stack_size = 12288;" in s3_server, "S3 must retain the reduced web server stack"
+    assert "config.stack_size = 16384;" in p4_server, "P4 web server stack must remain unchanged"
+    assert "config.max_open_sockets = 5;" in shared.split("httpd_start(", 1)[0], (
+        "Two live editors need four sockets plus one spare during reload"
     )
-    assert "config.stack_size = 16384;" in p4_server and "config.max_open_sockets = 5;" in p4_server, (
-        "P4 web server policy must remain unchanged"
-    )
+
+
+class _EsphomeLoader(yaml.SafeLoader):
+    """Reads ESPHome YAML, keeping the value of tags such as !include or !lambda."""
+
+
+def _construct_tagged(loader: yaml.SafeLoader, _tag: str, node: yaml.Node):
+    if isinstance(node, yaml.ScalarNode):
+        return loader.construct_scalar(node)
+    if isinstance(node, yaml.SequenceNode):
+        return loader.construct_sequence(node, deep=True)
+    return loader.construct_mapping(node, deep=True)
+
+
+_EsphomeLoader.add_multi_constructor("!", _construct_tagged)
+
+
+def local_sdkconfig_options(path: Path, stack: tuple[Path, ...] = ()) -> dict:
+    """Keep this lightweight check aware of local packages and root overrides."""
+    path = path.resolve()
+    assert path.is_relative_to(ROOT) and path not in stack, path
+    config = yaml.load(path.read_text(encoding="utf-8"), _EsphomeLoader) or {}
+    options = {}
+    for package in config.get("packages", {}).values():
+        assert isinstance(package, str), f"Expected a local package in {path}"
+        options.update(local_sdkconfig_options(path.parent / package, (*stack, path)))
+    options.update(config.get("esp32", {}).get("framework", {}).get("sdkconfig_options", {}))
+    return options
 
 
 def test_native_panel_config_bindings(slug: str, profile: dict, device: str) -> None:
-    espcontrol = re.search(r"(?ms)^espcontrol:\n(?P<body>(?:^  .*\n|^\s*$\n)*)", device)
-    assert espcontrol, f"{slug}: device.yaml is missing its espcontrol block"
-    body = espcontrol.group("body")
-    assert "  panel_config:\n" in body, (
+    espcontrol = (yaml.load(device, _EsphomeLoader) or {}).get("espcontrol")
+    assert isinstance(espcontrol, dict), f"{slug}: device.yaml is missing its espcontrol block"
+    panel_config = espcontrol.get("panel_config")
+    assert isinstance(panel_config, dict), (
         f"{slug}: device.yaml must enable native panel configuration so "
         "cards that contain device-owned settings remain available"
     )
+    if slug == "guition-esp32-p4-jc1060p470-v2":
+        assert panel_config.get("storage") == "card_images", (
+            f"{slug}: native configuration must use the reserved card_images "
+            "partition to avoid exhausting the small shared NVS partition"
+        )
 
     slots = int(profile["slots"])
+    buttons = panel_config.get("buttons")
+    assert isinstance(buttons, list) and len(buttons) == slots, (
+        f"{slug}: native panel config must provide exactly {slots} button bindings"
+    )
     bindings = [
-        int(slot)
-        for slot in re.findall(r"(?m)^      - config: button_(\d+)_config$", body)
+        button.get("config") if isinstance(button, dict) else None
+        for button in buttons
     ]
-    assert bindings == list(range(1, slots + 1)), (
+    assert bindings == [f"button_{slot}_config" for slot in range(1, slots + 1)], (
         f"{slug}: native panel config bindings must cover slots 1-{slots} exactly; "
         f"found {bindings}"
     )
 
-    chunk_rows = re.findall(r"(?m)^        subpage_chunks: \[([^\n]+)\]$", body)
-    assert len(chunk_rows) == slots, (
-        f"{slug}: native panel config must provide subpage chunks for all {slots} slots"
-    )
     chunk_count = 4 if "button_template_4chunk.yaml" in (
         ROOT / "devices" / slug / "packages.yaml"
     ).read_text(encoding="utf-8") else 8
-    for slot, row in enumerate(chunk_rows, start=1):
+    for slot, button in enumerate(buttons, start=1):
         expected = [f"subpage_{slot}_config", f"subpage_{slot}_config_ext"] + [
             f"subpage_{slot}_config_ext_{suffix}" for suffix in range(2, chunk_count)
         ]
-        actual = [value.strip() for value in row.split(",")]
+        actual = button.get("subpage_chunks")
         assert actual == expected, (
             f"{slug}: slot {slot} native subpage bindings differ: {actual} != {expected}"
         )
@@ -292,7 +345,13 @@ def test_generated_yaml(profiles: dict[str, dict]) -> None:
         sensors = sensor_path.read_text(encoding="utf-8")
         assert f'device_slug: "{slug}"' in package, f"{slug}: packages.yaml missing device slug"
         assert f'firmware_manifest_slug: "{slug}"' in package, f"{slug}: packages.yaml missing manifest slug"
-        assert f"cfg.num_slots = {profile['slots']};" in sensors, f"{slug}: sensors.yaml missing slot count"
+        portrait_slots = profile["layout"].get("portraitSlots")
+        if portrait_slots is None:
+            assert f"cfg.num_slots = {profile['slots']};" in sensors, f"{slug}: sensors.yaml missing slot count"
+        else:
+            assert f"cfg.num_slots = portrait ? {portrait_slots} : {profile['slots']};" in sensors, (
+                f"{slug}: sensors.yaml missing portrait slot capacity"
+            )
         test_native_panel_config_bindings(slug, profile, device)
         label_lines = profile["web"]["btn"]["labelLines"]
         label_lines_tall = profile["web"]["btn"]["labelLinesDouble"]
@@ -303,8 +362,8 @@ def test_generated_yaml(profiles: dict[str, dict]) -> None:
             f"{slug}: sensors.yaml must use the web preview's tall-card label line limit"
         )
         capacity = image_slot_capacity(profile)
-        if capacity > 0:
-            package_name = "image_cards.yaml" if capacity == 4 else f"image_cards_{capacity}.yaml"
+        package_name = image_card_package_name(capacity)
+        if package_name is not None:
             assert package_name in package, f"{slug}: packages.yaml missing {package_name}"
             assert f"cfg.image_card_image_count = {capacity};" in sensors, (
                 f"{slug}: sensors.yaml missing image-card downloader count"
@@ -342,12 +401,61 @@ def test_v3_release_configuration() -> None:
     assert "ref: ${espcontrol_component_ref}" in package, "V3 MIPI source must use the configured component ref"
     assert "components: [mipi_dsi]" in package, "V3 must retain the patched MIPI component"
     assert "web_server:\n  ota: false" in package, "V3 browser firmware uploads must be disabled"
-    assert package.count("restore_mode: ALWAYS_OFF") >= 2, "V3 update switches must default off"
+    assert "restore_mode: ALWAYS_OFF" not in package, "V3 firmware update switches must use shared defaults"
     assert "espcontrol_component_url: \"file:///config\"" in factory
     assert "espcontrol_component_ref: \"HEAD\"" in factory
     assert 'js_include: "../docs/public/webserver/embedded/www.js"' in factory
     assert f"!include {V3_SLUG}.factory.yaml" in recovery
-    assert "esp32_c6_recovery.yaml" in recovery
+    assert "c6_usb_package: esp32_c6_recovery" in factory
+
+
+def test_jc1060p470_v3_configuration() -> None:
+    slug = "guition-esp32-p4-jc1060p470-v3"
+    package = (ROOT / "devices" / slug / "packages.yaml").read_text()
+    device = (ROOT / "devices" / slug / "device" / "device.yaml").read_text()
+    v2 = (ROOT / "devices" / "guition-esp32-p4-jc1060p470-v2" / "device" / "device.yaml").read_text()
+    assert "engineering_sample: false" in device
+    assert "components: [mipi_dsi]" in package
+    assert "ota: false" in package
+    assert f'firmware_manifest_slug: "{slug}"' in package
+    assert 'screen_width: "1024"' in package
+    assert 'screen_height: "600"' in package
+    build = (ROOT / "builds" / f"{slug}.yaml").read_text()
+    assert 'name: "espcontrol-jc1060p470-v3"' in build
+    # Retain the panel initialization that was physically tested in issue #2442.
+    assert device[device.index("display:"):] == v2[v2.index("display:"):]
+
+
+def test_p4_86_silicon_revisions() -> None:
+    for slug, sample in (("esp32-p4-86", "true"), ("esp32-p4-86-v3", "false")):
+        root = ROOT / "devices" / slug
+        hardware = (root / "device/device.yaml").read_text()
+        package = (root / "packages.yaml").read_text()
+        build = (ROOT / "builds" / f"{slug}.factory.yaml").read_text()
+        assert f"engineering_sample: {sample}" in hardware
+        assert "flash_size: 32MB" in hardware
+        assert "model: WAVESHARE-P4-86-PANEL" in hardware
+        assert "jd9365_init_sequence:" in hardware
+        assert f'firmware_manifest_slug: "{slug}"' in package
+        assert f"devices/{slug}/packages.yaml" in (root / "esphome.yaml").read_text()
+        assert f"devices/{slug}/esphome.yaml@main" in build
+        assert f"core: !include {slug}.yaml" in build
+        assert f"../devices/{slug}/packages.yaml" in (ROOT / "builds" / f"{slug}.yaml").read_text()
+
+
+def test_jc4880p443_v3_configuration() -> None:
+    slug = "guition-esp32-p4-jc4880p443-v3"
+    device = (ROOT / "devices" / slug / "device" / "device.yaml").read_text(encoding="utf-8")
+    package = (ROOT / "devices" / slug / "packages.yaml").read_text(encoding="utf-8")
+    original = (ROOT / "devices" / "guition-esp32-p4-jc4880p443" / "device" / "device.yaml").read_text(encoding="utf-8")
+    assert "engineering_sample: false" in device and "cpu_frequency: 360MHz" in device
+    assert "engineering_sample: true" in original, "Original profile must still target older P4 silicon"
+    assert "mode: hex" in device and "model: JC4880P443" in device
+    assert "platform: gt911" in device and "frequency: 100kHz" in device
+    assert "artwork_image, mipi_dsi]" in device, "Production P4 requires the DSI clock fix"
+    assert "url: ${espcontrol_component_url}" in device and "ref: ${espcontrol_component_ref}" in device
+    for suffix in (".yaml", ".factory.yaml", ".recovery.yaml"):
+        assert (ROOT / "builds" / f"{slug}{suffix}").is_file()
 
 
 def test_public_api_encryption_policy(profile_slugs: list[str]) -> None:
@@ -366,7 +474,15 @@ def test_public_api_encryption_policy(profile_slugs: list[str]) -> None:
         dev = (ROOT / "devices" / slug / "dev.yaml").read_text(encoding="utf-8")
         local_build = (ROOT / "builds" / f"{slug}.yaml").read_text(encoding="utf-8")
         assert local_reference in factory, f"{slug}: factory firmware must support dynamic API encryption"
-        assert remote_reference in public_config, f"{slug}: public config must support dynamic API encryption"
+        wrapper = yaml.load(public_config, _EsphomeLoader)
+        assert wrapper["substitutions"]["espcontrol_version"] == "main", slug
+        setup = wrapper["packages"]["setup"]
+        assert setup["ref"] == "${espcontrol_version}", slug
+        assert setup["files"][-3:] == [
+            PUBLIC_API_ENCRYPTION_REFERENCE,
+            f"devices/{slug}/packages.yaml",
+            "common/addon/device_builder.yaml",
+        ], f"{slug}: load dynamic encryption, device and version defaults from one revision"
         assert PUBLIC_API_ENCRYPTION_REFERENCE not in dev, f"{slug}: dev firmware must remain plaintext"
         assert PUBLIC_API_ENCRYPTION_REFERENCE not in local_build, f"{slug}: local build must remain plaintext"
 
@@ -462,41 +578,18 @@ def test_p4_crash_restart_preserves_safe_mode_counter() -> None:
         )
 
 
-def test_local_voice_generation_uses_capability() -> None:
-    voice_device = {
-        "slug": "semantic-voice-test",
-        "package": {"localVoiceServices": True},
-    }
-    standard_device = {
-        "slug": "esp32-p4-86",
-        "package": {"firmwareVersion": "dev"},
-    }
-    assert "open_device_volume_control" in "\n".join(
-        generate_device_slots.voice_substitution_lines(voice_device)
-    ), "local voice generation must follow the semantic capability"
-    assert "open_device_volume_control" not in "\n".join(
-        generate_device_slots.voice_substitution_lines(standard_device)
-    ), "the device slug alone must not enable local voice generation"
-
-
 def test_square_s3_reapplies_clock_bar_after_screen_changes() -> None:
     slug = "guition-esp32-s3-4848s040"
     sensors = (ROOT / "devices" / slug / "device" / "sensors.yaml").read_text(encoding="utf-8")
     device = (ROOT / "devices" / slug / "device" / "device.yaml").read_text(encoding="utf-8")
-    assert (
-        "grid_rebuild_all(slots, cfg, sp_cfgs, sp_ext, sp_ext2, sp_ext3, nullptr, nullptr, nullptr, nullptr,\n"
-        "            id(button_order).state,\n"
-        "            id(button_on_color).state,\n"
-        "            id(main_page)->obj);\n"
-        "      - script.execute: clock_bar_apply"
-    ) in sensors, "S3 grid refresh must rebuild safely and reapply the fixed clock bar"
-    assert (
-        "grid_phase2(slots, cfg, sp_cfgs, sp_ext, sp_ext2, sp_ext3,\n"
-        "              id(button_order).state,\n"
-        "              id(button_on_color).state,\n"
-        "              id(main_page)->obj);\n"
-        "        - script.execute: clock_bar_apply"
-    ) in sensors, "S3 boot setup must reapply the fixed clock bar after subpages are created"
+    scripts, boot = sensors.split("\nesphome:", 1)
+    refresh = scripts.split("  - id: apply_button_grid", 1)[1].split("  - id: refresh_subpage_grid", 1)[0]
+    assert refresh.index("native->refresh(") < refresh.index("script.execute: clock_bar_apply"), (
+        "S3 view refresh must reapply the fixed clock bar"
+    )
+    assert boot.index("page_native_device_start(") < boot.index("script.execute: clock_bar_apply"), (
+        "S3 startup must reapply the fixed clock bar after native scene creation"
+    )
     assert (
         "- script.execute: apply_screen_rotation\n"
         "        - script.execute: clock_bar_apply"
@@ -507,23 +600,20 @@ def test_square_s3_reapplies_clock_bar_after_screen_changes() -> None:
     ) in device, "S3 rotation changes must reapply the fixed clock bar"
 
 
-def test_rotation_refresh_rebuilds_subpages() -> None:
-    slugs = (
-        "guition-esp32-p4-jc1060p470",
-        "guition-esp32-p4-jc1060p470-v2",
-        "guition-esp32-p4-jc4880p443",
-        "guition-esp32-p4-jc8012p4a1",
-        "guition-esp32-p4-jc8012p4a1-v2",
-        "esp32-p4-86",
-        "guition-esp32-s3-4848s040",
-    )
-    for slug in slugs:
+def test_rotation_refresh_preserves_native_scene() -> None:
+    for device in generate_device_slots.slot_devices():
+        slug = device["slug"]
         sensors = (ROOT / "devices" / slug / "device" / "sensors.yaml").read_text(encoding="utf-8")
-        refresh_script = sensors.split("  - id: refresh_button_grid", 1)[1].split(
+        refresh_script = sensors.split("  - id: apply_button_grid", 1)[1].split(
             "  - id: refresh_subpage_grid", 1)[0]
-        assert "grid_rebuild_all(slots, cfg," in refresh_script, (
-            f"{slug}: rotation refresh must rebuild secondary cards safely"
+        assert "native->refresh(cfg, id(button_on_color).state)" in refresh_script, (
+            f"{slug}: rotation must refresh the native view without rebuilding subscriptions"
         )
+        for eager_call in ("grid_phase1(", "grid_phase2(", "grid_rebuild_all(", "grid_refresh_layout("):
+            assert eager_call not in sensors, f"{slug}: startup/refresh must not enter the legacy renderer"
+        boot = sensors.split("\nesphome:", 1)[1]
+        assert boot.count("page_native_device_start(") == 1, f"{slug}: exactly one native owner"
+        assert not re.search(r"lvgl_flags::set<[^>]+>\(slots\[", sensors), f"{slug}: geometry changes must be transactional"
 
 
 def test_restored_display_sensors_bind_without_reboot() -> None:
@@ -606,8 +696,8 @@ def test_subpage_config_changes_schedule_live_refresh() -> None:
             f"{sensors_path}: missing secondary-page refresh script"
         )
         refresh_script = sensors.split("  - id: refresh_subpage_grid", 1)[1].split("\nesphome:", 1)[0]
-        assert "grid_rebuild_all(slots, cfg," in refresh_script, (
-            f"{sensors_path}: secondary-page refresh must rebuild card subscriptions"
+        assert "script.execute: apply_button_grid" in refresh_script, (
+            f"{sensors_path}: secondary-page refresh must use the shared native refresh path"
         )
 
     grid_runtime = (ROOT / "components/espcontrol/button_grid_grid.h").read_text(encoding="utf-8")
@@ -675,17 +765,23 @@ def test_web_screen_aspect_matches_public_resolution() -> None:
             )
 
 
-def test_web_grid_spacing_matches_across_screen_sizes() -> None:
+def test_web_card_geometry_matches_firmware() -> None:
     profiles = load_device_profiles()
-    expected = None
     for slug, profile in profiles.items():
-        grid = profile["web"]["grid"]
-        rendered_gap = float(grid["gap"]) * web_screen_width_percent(profile) / 100.0
-        if expected is None:
-            expected = rendered_gap
-        assert abs(rendered_gap - expected) <= 0.01, (
-            f"{slug}: web preview grid spacing must match the other generated screen layouts"
-        )
+        substitutions = profile["firmware"]["package"]["substitutions"]
+        width = float(substitutions["screen_width"].strip('"'))
+        gap = float(substitutions["main_page_card_gap"].strip('"'))
+        radius = float(substitutions["radius"].removesuffix("px"))
+        preview = web_config(profile)
+        for field, web_value, expected in (
+            ("grid.gap", preview["grid"]["gap"], gap),
+            ("btn.radius", preview["btn"]["radius"], radius),
+            ("emptyCell.radius", preview["emptyCell"]["radius"], radius),
+        ):
+            preview_pixels = float(web_value) * width / 100.0
+            assert abs(preview_pixels - expected) <= 0.0001, (
+                f"{slug}: web.{field} must scale to the firmware's {expected}px"
+            )
 
 
 def test_setup_icon_glyphs() -> None:
@@ -743,8 +839,8 @@ def test_weather_card_visual_matches_preview() -> None:
     assert '"HA Actions"' not in weather_forecast, (
         "forecast weather errors should keep the configured/default label like the web preview"
     )
-    assert 'lv_label_set_display_text(slot.unit_lbl, display_temperature_unit_symbol())' in weather_driver, (
-        "forecast weather placeholder should show the configured unit like the web preview"
+    assert 'weather_daily_setup(slot, config, display)' in weather_driver, (
+        "all forecast modes should use the shared forecast layout"
     )
     assert 'lv_label_set_display_text(ref.unit_lbl, normalized_unit.c_str())' in weather_forecast, (
         "forecast weather unavailable state should keep showing the configured unit"
@@ -797,7 +893,7 @@ def test_weather_card_visual_matches_preview() -> None:
     assert "return sentence_cap_text(trim_display_unit(state));" in weather_forecast, (
         "current weather device cards should retain provider-specific condition text in their labels"
     )
-    assert 'if (b.type == "weather" && !card_runtime_weather_forecast_precision(b.precision))' in subpages, (
+    assert 'if (b.type == "weather" && b.precision != "wind" && b.precision != "rainfall" && !weather_metric_mode(b.precision) && !card_runtime_weather_forecast_precision(b.precision))' in subpages, (
         "subpage weather cards must normalize invalid weather modes like main grid cards"
     )
     for alias, state in (
@@ -879,10 +975,10 @@ def test_weather_card_mode_visibility_reset() -> None:
     )
     assert match, "current weather setup is missing"
     body = match.group(0)
-    assert "lv_obj_clear_flag(slot.icon_lbl, LV_OBJ_FLAG_HIDDEN)" in body, (
+    assert "espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(slot.icon_lbl, false)" in body, (
         "current weather cards must restore the icon after forecast mode hid it"
     )
-    assert "lv_obj_add_flag(slot.sensor_container, LV_OBJ_FLAG_HIDDEN)" in body, (
+    assert "espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(slot.sensor_container, true)" in body, (
         "current weather cards must hide the forecast sensor row"
     )
 
@@ -970,7 +1066,7 @@ def test_current_weather_state_keeps_normal_card_visuals() -> None:
     assert "bump_ha_subscription_generation();" in grid, (
         "dashboard reconfiguration must invalidate stale current weather subscriptions"
     )
-    assert "weather_forecast_cancel_pending_requests();" in grid, (
+    assert "weather_forecast_cancel_pending_requests(false);" in grid, (
         "dashboard reconfiguration must cancel stale weather forecast action responses"
     )
     assert grid.count("if (bind_basic_sensor_card(") >= 2, (
@@ -989,7 +1085,10 @@ def test_firmware_matrices(profile_slugs: list[str]) -> None:
     pr = device_matrix.pr_matrix(profiles)
     assert_profile_slugs(profile_slugs, [entry["slug"] for entry in release["include"]], "release matrix")
     assert_profile_slugs(profile_slugs, [entry["slug"] for entry in nightly["include"]], "nightly matrix")
-    assert_profile_slugs(profile_slugs, [entry["slug"] for entry in pr["include"]], "PR matrix")
+    pr_chips = [profiles[entry["slug"]]["firmware"]["build"]["chip"] for entry in pr["include"]]
+    expected_chips = {profile["firmware"]["build"]["chip"] for profile in profiles.values()}
+    assert len(pr_chips) == len(set(pr_chips)), "PR matrix repeats a chip family"
+    assert set(pr_chips) == expected_chips, "PR matrix does not cover every chip family"
 
 
 def test_public_firmware_slugs(profile_slugs: list[str]) -> None:
@@ -1008,20 +1107,23 @@ def main() -> int:
     test_s3_exposes_camera_and_media_cover_art(profiles)
     test_generated_yaml(profiles)
     test_v3_release_configuration()
+    test_jc1060p470_v3_configuration()
+    test_p4_86_silicon_revisions()
+    test_jc4880p443_v3_configuration()
     test_public_api_encryption_policy(profile_slugs)
     test_ota_preserves_deployed_partition_layouts()
     test_upgrades_do_not_reset_saved_panel_config()
     test_p4_crash_restart_preserves_safe_mode_counter()
-    test_local_voice_generation_uses_capability()
     test_square_s3_reapplies_clock_bar_after_screen_changes()
-    test_rotation_refresh_rebuilds_subpages()
+    test_rotation_refresh_preserves_native_scene()
     test_restored_display_sensors_bind_without_reboot()
     test_seven_inch_width_compensation_rotates_with_screen()
     test_subpage_config_changes_schedule_live_refresh()
     test_web_screen_aspect_matches_public_resolution()
-    test_web_grid_spacing_matches_across_screen_sizes()
+    test_web_card_geometry_matches_firmware()
     test_setup_icon_glyphs()
     test_weather_card_visual_matches_preview()
+    test_s3_exposes_weather_forecasts(profiles)
     test_weather_card_mode_visibility_reset()
     test_grid_phase2_uses_cleaned_spanned_layout()
     test_card_label_line_clamp_matches_preview_on_subpages()

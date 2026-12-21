@@ -186,7 +186,20 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
     "domains": [
       "timer"
     ],
-    "options": [],
+    "options": [
+      {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "off",
+          "status",
+          "finishes_at"
+        ],
+        "defaultValue": "status",
+        "omitDefault": true
+      }
+    ],
     "default": {
       "entity": "",
       "label": "",
@@ -209,6 +222,17 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       "fan"
     ],
     "options": [
+      {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "off",
+          "reading"
+        ],
+        "defaultValue": "off",
+        "omitDefault": true
+      },
       {
         "name": "large_numbers",
         "label": "Large Active Display Numbers",
@@ -306,6 +330,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       },
       "unknownOptions": "drop",
       "canonicalOptionOrder": [
+        "supporting_information",
         "large_numbers",
         "on_pattern",
         "confirm_off",
@@ -344,6 +369,17 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       "select"
     ],
     "options": [
+      {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "off",
+          "reading"
+        ],
+        "defaultValue": "off",
+        "omitDefault": true
+      },
       {
         "name": "large_numbers",
         "label": "Large State Numbers",
@@ -498,6 +534,25 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
             "operator": "present"
           }
         ]
+      },
+      {
+        "name": "color_rules",
+        "label": "Conditional colours",
+        "kind": "text",
+        "omitDefault": true,
+        "applicability": [
+          {
+            "source": "field",
+            "name": "sensor",
+            "operator": "in",
+            "value": [
+              "local",
+              "input_select.select_option",
+              "select.select_option"
+            ],
+            "negate": true
+          }
+        ]
       }
     ],
     "normalization": {
@@ -539,6 +594,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       },
       "unknownOptions": "drop",
       "canonicalOptionOrder": [
+        "supporting_information",
         "state_entity",
         "state_unit",
         "state_precision",
@@ -547,7 +603,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "confirm_on",
         "confirm_message",
         "confirm_yes",
-        "confirm_no"
+        "confirm_no",
+        "color_rules"
       ],
       "optionHook": "normalize_action_options",
       "migrationActions": [
@@ -576,6 +633,24 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       "vacuum"
     ],
     "options": [
+      {
+        "name": "battery_entity",
+        "label": "Battery sensor",
+        "kind": "text",
+        "omitDefault": true
+      },
+      {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "off",
+          "status",
+          "battery"
+        ],
+        "defaultValue": "off",
+        "omitDefault": true
+      },
       {
         "name": "vacuum_mode",
         "label": "Type",
@@ -645,7 +720,10 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         }
       },
       "unknownOptions": "drop",
-      "canonicalOptionOrder": [],
+      "canonicalOptionOrder": [
+        "supporting_information",
+        "battery_entity"
+      ],
       "migrationActions": [
         "legacy_vacuum_start",
         "legacy_vacuum_dock"
@@ -670,6 +748,24 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       "lawn_mower"
     ],
     "options": [
+      {
+        "name": "battery_entity",
+        "label": "Battery sensor",
+        "kind": "text",
+        "omitDefault": true
+      },
+      {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "off",
+          "status",
+          "battery"
+        ],
+        "defaultValue": "off",
+        "omitDefault": true
+      },
       {
         "name": "lawn_mower_mode",
         "label": "Type",
@@ -720,7 +816,10 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         }
       },
       "unknownOptions": "drop",
-      "canonicalOptionOrder": []
+      "canonicalOptionOrder": [
+        "supporting_information",
+        "battery_entity"
+      ]
     },
     "default": {
       "entity": "",
@@ -769,6 +868,13 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "label": "PIN required for disarming",
         "kind": "flag",
         "defaultValue": "1",
+        "omitDefault": true
+      },
+      {
+        "name": "pin_scramble",
+        "label": "Scramble PIN keypad",
+        "kind": "flag",
+        "defaultValue": "0",
         "omitDefault": true
       },
       {
@@ -846,6 +952,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       "canonicalOptionOrder": [
         "pin_arm",
         "pin_disarm",
+        "pin_scramble",
         "actions",
         "icon_display",
         "label_display"
@@ -913,6 +1020,19 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
     }
   },
   "alarm_action": {
+    "options": [
+      {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "off",
+          "status"
+        ],
+        "defaultValue": "off",
+        "omitDefault": true
+      }
+    ],
     "label": "Alarm",
     "allowInSubpage": true,
     "pickerKey": "alarm",
@@ -956,7 +1076,9 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         }
       },
       "unknownOptions": "drop",
-      "canonicalOptionOrder": [],
+      "canonicalOptionOrder": [
+        "supporting_information"
+      ],
       "optionHook": "normalize_security_options"
     },
     "default": {
@@ -1082,6 +1204,12 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "label": "Large Clock",
         "kind": "flag",
         "omitDefault": true
+      },
+      {
+        "name": "center_clock",
+        "label": "Center Clock",
+        "kind": "flag",
+        "omitDefault": true
       }
     ],
     "normalization": {
@@ -1120,7 +1248,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       },
       "unknownOptions": "drop",
       "canonicalOptionOrder": [
-        "large_numbers"
+        "large_numbers",
+        "center_clock"
       ],
       "optionHook": "normalize_date_time_options"
     },
@@ -1151,7 +1280,10 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
           "label",
           "status",
           "actual",
-          "target"
+          "target",
+          "off",
+          "fan_mode",
+          "preset"
         ],
         "defaultValue": "label",
         "omitDefault": true
@@ -1174,7 +1306,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "kind": "choice",
         "values": [
           "1",
-          "0.5"
+          "0.5",
+          "0.1"
         ],
         "defaultValue": "1",
         "omitDefault": true
@@ -1274,7 +1407,10 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
           "label",
           "status",
           "actual",
-          "target"
+          "target",
+          "off",
+          "fan_mode",
+          "preset"
         ],
         "defaultValue": "label",
         "omitDefault": true
@@ -1297,7 +1433,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "kind": "choice",
         "values": [
           "1",
-          "0.5"
+          "0.5",
+          "0.1"
         ],
         "defaultValue": "1",
         "omitDefault": true
@@ -1312,7 +1449,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "name": "climate_tabs",
         "label": "Visible Tabs",
         "kind": "text",
-        "defaultValue": "temperature|mode|preset|fan|swing",
+        "defaultValue": "temperature|mode|preset|fan|swing|horizontal_swing",
         "omitDefault": true
       }
     ],
@@ -1396,6 +1533,18 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
     ],
     "options": [
       {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "off",
+          "status",
+          "position"
+        ],
+        "defaultValue": "off",
+        "omitDefault": true
+      },
+      {
         "name": "cover_mode",
         "label": "Type",
         "kind": "choice",
@@ -1423,6 +1572,19 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "min": 0,
         "max": 100,
         "step": 1
+      },
+      {
+        "name": "label_display",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "position",
+          "off",
+          "tilt",
+          "status"
+        ],
+        "defaultValue": "position",
+        "omitDefault": true
       },
       {
         "name": "cover_tabs",
@@ -1474,6 +1636,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       },
       "unknownOptions": "drop",
       "canonicalOptionOrder": [
+        "supporting_information",
+        "label_display",
         "cover_tabs"
       ],
       "optionHook": "normalize_access_options"
@@ -1511,6 +1675,12 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       {
         "name": "active_color",
         "label": "Lit When Open",
+        "kind": "flag",
+        "omitDefault": true
+      },
+      {
+        "name": "show_status",
+        "label": "Show Status",
         "kind": "flag",
         "omitDefault": true
       }
@@ -1552,7 +1722,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       },
       "unknownOptions": "drop",
       "canonicalOptionOrder": [
-        "active_color"
+        "active_color",
+        "show_status"
       ],
       "optionHook": "normalize_occupancy_options"
     },
@@ -1580,6 +1751,12 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       {
         "name": "active_color",
         "label": "Lit When Detected",
+        "kind": "flag",
+        "omitDefault": true
+      },
+      {
+        "name": "show_status",
+        "label": "Show Status",
         "kind": "flag",
         "omitDefault": true
       }
@@ -1620,7 +1797,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       },
       "unknownOptions": "drop",
       "canonicalOptionOrder": [
-        "active_color"
+        "active_color",
+        "show_status"
       ],
       "optionHook": "normalize_occupancy_options"
     },
@@ -1637,6 +1815,20 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
     }
   },
   "fan_direction": {
+    "options": [
+      {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "off",
+          "status",
+          "title"
+        ],
+        "defaultValue": "title",
+        "omitDefault": true
+      }
+    ],
     "label": "Fans",
     "allowInSubpage": true,
     "pickerKey": "fan_speed",
@@ -1677,7 +1869,9 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         }
       },
       "unknownOptions": "drop",
-      "canonicalOptionOrder": []
+      "canonicalOptionOrder": [
+        "supporting_information"
+      ]
     },
     "default": {
       "entity": "",
@@ -1692,6 +1886,19 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
     }
   },
   "fan_oscillate": {
+    "options": [
+      {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "off",
+          "status"
+        ],
+        "defaultValue": "off",
+        "omitDefault": true
+      }
+    ],
     "label": "Fans",
     "allowInSubpage": true,
     "pickerKey": "fan_speed",
@@ -1732,7 +1939,9 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         }
       },
       "unknownOptions": "drop",
-      "canonicalOptionOrder": []
+      "canonicalOptionOrder": [
+        "supporting_information"
+      ]
     },
     "default": {
       "entity": "",
@@ -1747,6 +1956,19 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
     }
   },
   "fan_preset": {
+    "options": [
+      {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "show",
+          "off"
+        ],
+        "defaultValue": "show",
+        "omitDefault": true
+      }
+    ],
     "label": "Fans",
     "allowInSubpage": true,
     "pickerKey": "fan_speed",
@@ -1787,7 +2009,9 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         }
       },
       "unknownOptions": "drop",
-      "canonicalOptionOrder": []
+      "canonicalOptionOrder": [
+        "supporting_information"
+      ]
     },
     "default": {
       "entity": "",
@@ -1802,6 +2026,19 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
     }
   },
   "fan_speed": {
+    "options": [
+      {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "show",
+          "off"
+        ],
+        "defaultValue": "show",
+        "omitDefault": true
+      }
+    ],
     "label": "Fans",
     "allowInSubpage": true,
     "domains": [
@@ -1841,7 +2078,9 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         }
       },
       "unknownOptions": "drop",
-      "canonicalOptionOrder": []
+      "canonicalOptionOrder": [
+        "supporting_information"
+      ]
     },
     "default": {
       "entity": "",
@@ -1863,6 +2102,19 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       "fan"
     ],
     "options": [
+      {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "off",
+          "speed",
+          "preset",
+          "power"
+        ],
+        "defaultValue": "speed",
+        "omitDefault": true
+      },
       {
         "name": "fan_light_entity",
         "label": "Light Entity",
@@ -1921,6 +2173,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       },
       "unknownOptions": "drop",
       "canonicalOptionOrder": [
+        "supporting_information",
         "fan_light_entity",
         "fan_tabs"
       ],
@@ -1939,6 +2192,19 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
     }
   },
   "fan_switch": {
+    "options": [
+      {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "off",
+          "status"
+        ],
+        "defaultValue": "off",
+        "omitDefault": true
+      }
+    ],
     "label": "Fans",
     "allowInSubpage": true,
     "pickerKey": "fan_speed",
@@ -1979,7 +2245,9 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         }
       },
       "unknownOptions": "drop",
-      "canonicalOptionOrder": []
+      "canonicalOptionOrder": [
+        "supporting_information"
+      ]
     },
     "default": {
       "entity": "",
@@ -2216,6 +2484,17 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
     "domains": [],
     "options": [
       {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "off",
+          "status"
+        ],
+        "defaultValue": "off",
+        "omitDefault": true
+      },
+      {
         "name": "internal_mode",
         "label": "Mode",
         "kind": "choice",
@@ -2269,7 +2548,9 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         }
       },
       "unknownOptions": "drop",
-      "canonicalOptionOrder": []
+      "canonicalOptionOrder": [
+        "supporting_information"
+      ]
     },
     "default": {
       "entity": "",
@@ -2284,6 +2565,19 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
     }
   },
   "light_brightness": {
+    "options": [
+      {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "show",
+          "off"
+        ],
+        "defaultValue": "show",
+        "omitDefault": true
+      }
+    ],
     "label": "Lights",
     "allowInSubpage": true,
     "domains": [
@@ -2321,7 +2615,9 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         }
       },
       "unknownOptions": "drop",
-      "canonicalOptionOrder": []
+      "canonicalOptionOrder": [
+        "supporting_information"
+      ]
     },
     "default": {
       "entity": "",
@@ -2336,6 +2632,19 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
     }
   },
   "light_switch": {
+    "options": [
+      {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "off",
+          "status"
+        ],
+        "defaultValue": "off",
+        "omitDefault": true
+      }
+    ],
     "label": "Lights",
     "allowInSubpage": true,
     "pickerKey": "light_brightness",
@@ -2374,7 +2683,9 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         }
       },
       "unknownOptions": "drop",
-      "canonicalOptionOrder": []
+      "canonicalOptionOrder": [
+        "supporting_information"
+      ]
     },
     "default": {
       "entity": "",
@@ -2389,6 +2700,19 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
     }
   },
   "light_temperature": {
+    "options": [
+      {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "show",
+          "off"
+        ],
+        "defaultValue": "show",
+        "omitDefault": true
+      }
+    ],
     "label": "Lights",
     "allowInSubpage": true,
     "pickerKey": "light_brightness",
@@ -2439,7 +2763,9 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         }
       },
       "unknownOptions": "drop",
-      "canonicalOptionOrder": []
+      "canonicalOptionOrder": [
+        "supporting_information"
+      ]
     },
     "default": {
       "entity": "",
@@ -2462,6 +2788,19 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       "light"
     ],
     "options": [
+      {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "off",
+          "brightness",
+          "temperature",
+          "power"
+        ],
+        "defaultValue": "brightness",
+        "omitDefault": true
+      },
       {
         "name": "light_tabs",
         "label": "Visible Tabs",
@@ -2510,6 +2849,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       },
       "unknownOptions": "drop",
       "canonicalOptionOrder": [
+        "supporting_information",
         "light_tabs"
       ],
       "optionHook": "normalize_light_control_options"
@@ -2533,6 +2873,17 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       "lock"
     ],
     "options": [
+      {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "off",
+          "status"
+        ],
+        "defaultValue": "off",
+        "omitDefault": true
+      },
       {
         "name": "lock_mode",
         "label": "Type",
@@ -2581,7 +2932,9 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         }
       },
       "unknownOptions": "drop",
-      "canonicalOptionOrder": []
+      "canonicalOptionOrder": [
+        "supporting_information"
+      ]
     },
     "behavior": {
       "lock": {
@@ -2614,6 +2967,22 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       "media_player"
     ],
     "options": [
+      {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "off",
+          "state",
+          "group",
+          "source",
+          "player",
+          "media_type",
+          "track_title"
+        ],
+        "defaultValue": "state",
+        "omitDefault": true
+      },
       {
         "name": "media_mode",
         "label": "Type",
@@ -2751,6 +3120,48 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         ]
       },
       {
+        "name": "power_entity",
+        "label": "Power Entity",
+        "kind": "text",
+        "omitDefault": true,
+        "applicability": [
+          {
+            "source": "field",
+            "name": "sensor",
+            "operator": "in",
+            "value": [
+              "control_modal",
+              "cover_art"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "media_tabs",
+        "label": "Modal Tabs",
+        "kind": "text",
+        "values": [
+          "controls",
+          "progress",
+          "volume",
+          "speakers",
+          "power"
+        ],
+        "defaultValue": "controls|progress|volume|speakers",
+        "omitDefault": true,
+        "applicability": [
+          {
+            "source": "field",
+            "name": "sensor",
+            "operator": "in",
+            "value": [
+              "control_modal",
+              "cover_art"
+            ]
+          }
+        ]
+      },
+      {
         "name": "label_display",
         "label": "Label Display",
         "kind": "choice",
@@ -2834,6 +3245,20 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         ]
       },
       {
+        "name": "playlist_player_label",
+        "label": "Destination Player Name",
+        "kind": "text",
+        "omitDefault": true,
+        "applicability": [
+          {
+            "source": "field",
+            "name": "sensor",
+            "operator": "equals",
+            "value": "playlist"
+          }
+        ]
+      },
+      {
         "name": "large_numbers",
         "label": "Large Media Numbers",
         "kind": "flag",
@@ -2889,15 +3314,19 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       },
       "unknownOptions": "drop",
       "canonicalOptionOrder": [
+        "supporting_information",
         "label_display",
         "number_display",
         "cover_art_details",
         "cover_art_secondary_entity",
         "speaker_group_entity",
+        "power_entity",
+        "media_tabs",
         "volume_max",
         "playlist_content_id",
         "playlist_content_type",
         "playlist_player_source",
+        "playlist_player_label",
         "large_numbers"
       ],
       "optionHook": "normalize_media_options"
@@ -3007,10 +3436,76 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       "options": ""
     }
   },
+  "screensaver": {
+    "label": "Screensaver",
+    "allowInSubpage": true,
+    "domains": [],
+    "normalization": {
+      "fields": {
+        "entity": {
+          "policy": "clear"
+        },
+        "label": {
+          "policy": "clear"
+        },
+        "icon": {
+          "policy": "default",
+          "value": "Monitor"
+        },
+        "icon_on": {
+          "policy": "default",
+          "value": "Auto"
+        },
+        "sensor": {
+          "policy": "clear"
+        },
+        "unit": {
+          "policy": "clear"
+        },
+        "type": {
+          "policy": "default",
+          "value": "screensaver"
+        },
+        "precision": {
+          "policy": "clear"
+        },
+        "options": {
+          "policy": "clear"
+        }
+      },
+      "unknownOptions": "drop",
+      "canonicalOptionOrder": []
+    },
+    "default": {
+      "entity": "",
+      "label": "",
+      "icon": "Monitor",
+      "icon_on": "Auto",
+      "sensor": "",
+      "unit": "",
+      "type": "screensaver",
+      "precision": "",
+      "options": ""
+    }
+  },
   "screen_lock": {
     "label": "Screen Lock",
     "allowInSubpage": true,
     "domains": [],
+    "options": [
+      {
+        "name": "show_status",
+        "label": "Show Status",
+        "kind": "flag",
+        "omitDefault": true
+      },
+      {
+        "name": "screensaver_on_lock",
+        "label": "Screensaver on lock",
+        "kind": "flag",
+        "omitDefault": true
+      }
+    ],
     "normalization": {
       "fields": {
         "entity": {
@@ -3041,11 +3536,14 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
           "policy": "clear"
         },
         "options": {
-          "policy": "clear"
+          "policy": "keep"
         }
       },
       "unknownOptions": "drop",
-      "canonicalOptionOrder": []
+      "canonicalOptionOrder": [
+        "screensaver_on_lock",
+        "show_status"
+      ]
     },
     "default": {
       "entity": "",
@@ -3136,6 +3634,17 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
     ],
     "options": [
       {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "off",
+          "reading"
+        ],
+        "defaultValue": "off",
+        "omitDefault": true
+      },
+      {
         "name": "large_numbers",
         "label": "Large Sensor Numbers",
         "kind": "flag",
@@ -3158,6 +3667,25 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
             "icon",
             "text",
             "time"
+          ]
+        }
+      },
+      {
+        "name": "escaped_newlines",
+        "label": "Interpret Escaped Line Breaks",
+        "kind": "flag",
+        "omitDefault": true,
+        "applicability": [
+          {
+            "source": "field",
+            "name": "precision",
+            "operator": "equals",
+            "value": "text"
+          }
+        ],
+        "supportedWhen": {
+          "precision": [
+            "text"
           ]
         }
       },
@@ -3209,6 +3737,54 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
             "time"
           ]
         }
+      },
+      {
+        "name": "threshold_colors",
+        "label": "Threshold colours",
+        "kind": "text",
+        "omitDefault": true,
+        "applicability": [
+          {
+            "source": "field",
+            "name": "precision",
+            "operator": "in",
+            "value": [
+              "icon",
+              "text",
+              "time"
+            ],
+            "negate": true
+          },
+          {
+            "source": "field",
+            "name": "sensor",
+            "operator": "equals",
+            "value": "local",
+            "negate": true
+          }
+        ],
+        "supportedWhen": {
+          "precisionNot": [
+            "icon",
+            "text",
+            "time"
+          ]
+        }
+      },
+      {
+        "name": "color_rules",
+        "label": "Conditional colours",
+        "kind": "text",
+        "omitDefault": true,
+        "applicability": [
+          {
+            "source": "field",
+            "name": "sensor",
+            "operator": "equals",
+            "value": "local",
+            "negate": true
+          }
+        ]
       },
       {
         "name": "state_labels",
@@ -3344,9 +3920,13 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       },
       "unknownOptions": "drop",
       "canonicalOptionOrder": [
+        "supporting_information",
         "large_numbers",
+        "escaped_newlines",
         "time_unit",
         "active_color",
+        "threshold_colors",
+        "color_rules",
         "state_labels",
         "state_input",
         "state_output",
@@ -3374,6 +3954,19 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
     }
   },
   "local_sensor": {
+    "options": [
+      {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "off",
+          "reading"
+        ],
+        "defaultValue": "off",
+        "omitDefault": true
+      }
+    ],
     "label": "Local Sensor",
     "allowInSubpage": true,
     "pickerKey": "sensor",
@@ -3395,6 +3988,19 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
     }
   },
   "slider": {
+    "options": [
+      {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "show",
+          "off"
+        ],
+        "defaultValue": "show",
+        "omitDefault": true
+      }
+    ],
     "label": "Slider",
     "allowInSubpage": true,
     "domains": [
@@ -3435,7 +4041,9 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         }
       },
       "unknownOptions": "drop",
-      "canonicalOptionOrder": []
+      "canonicalOptionOrder": [
+        "supporting_information"
+      ]
     },
     "default": {
       "entity": "",
@@ -3451,9 +4059,20 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
   },
   "subpage": {
     "label": "Subpage",
-    "allowInSubpage": false,
+    "allowInSubpage": true,
     "domains": [],
     "options": [
+      {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "off",
+          "reading"
+        ],
+        "defaultValue": "off",
+        "omitDefault": true
+      },
       {
         "name": "subpage_kind",
         "label": "Subpage Type",
@@ -3526,6 +4145,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       },
       "unknownOptions": "drop",
       "canonicalOptionOrder": [
+        "supporting_information",
         "subpage_kind",
         "large_numbers"
       ],
@@ -3627,9 +4247,24 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
     "label": "Weather",
     "allowInSubpage": true,
     "domains": [
-      "weather"
+      "weather",
+      "sensor",
+      "input_number"
     ],
     "options": [
+      {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "off",
+          "temperature",
+          "apparent_temperature",
+          "humidity"
+        ],
+        "defaultValue": "off",
+        "omitDefault": true
+      },
       {
         "name": "weather_mode",
         "label": "Type",
@@ -3637,21 +4272,160 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "values": [
           "",
           "today",
-          "tomorrow"
+          "tomorrow",
+          "daily",
+          "wind",
+          "rainfall",
+          "pressure",
+          "humidity",
+          "visibility",
+          "temperature"
         ],
         "defaultValue": "",
         "storageField": "precision",
         "omitDefault": true
       },
       {
-        "name": "large_numbers",
-        "label": "Large Temperature Numbers",
-        "kind": "flag",
+        "name": "wind_source",
+        "label": "Wind Source",
+        "kind": "choice",
+        "values": [
+          "weather",
+          "sensors"
+        ],
+        "defaultValue": "weather",
         "omitDefault": true,
+        "applicability": [
+          {
+            "source": "field",
+            "name": "precision",
+            "operator": "equals",
+            "value": "wind"
+          }
+        ],
         "supportedWhen": {
           "precision": [
-            "today",
-            "tomorrow"
+            "wind"
+          ]
+        }
+      },
+      {
+        "name": "wind_arrow",
+        "label": "Arrow Points",
+        "kind": "choice",
+        "values": [
+          "from",
+          "towards"
+        ],
+        "defaultValue": "from",
+        "omitDefault": true,
+        "applicability": [
+          {
+            "source": "field",
+            "name": "precision",
+            "operator": "equals",
+            "value": "wind"
+          }
+        ],
+        "supportedWhen": {
+          "precision": [
+            "wind"
+          ]
+        }
+      },
+      {
+        "name": "rainfall_source",
+        "label": "Rainfall Source",
+        "kind": "choice",
+        "values": [
+          "sensor",
+          "forecast"
+        ],
+        "defaultValue": "sensor",
+        "omitDefault": true,
+        "applicability": [
+          {
+            "source": "field",
+            "name": "precision",
+            "operator": "equals",
+            "value": "rainfall"
+          }
+        ],
+        "supportedWhen": {
+          "precision": [
+            "rainfall"
+          ]
+        }
+      },
+      {
+        "name": "pressure_source",
+        "label": "Air Pressure Source",
+        "kind": "choice",
+        "values": [
+          "sensor",
+          "forecast"
+        ],
+        "defaultValue": "sensor",
+        "omitDefault": true,
+        "applicability": [
+          {
+            "source": "field",
+            "name": "precision",
+            "operator": "equals",
+            "value": "pressure"
+          }
+        ],
+        "supportedWhen": {
+          "precision": [
+            "pressure"
+          ]
+        }
+      },
+      {
+        "name": "humidity_source",
+        "label": "Humidity Source",
+        "kind": "choice",
+        "values": [
+          "sensor",
+          "forecast"
+        ],
+        "defaultValue": "sensor",
+        "omitDefault": true,
+        "applicability": [
+          {
+            "source": "field",
+            "name": "precision",
+            "operator": "equals",
+            "value": "humidity"
+          }
+        ],
+        "supportedWhen": {
+          "precision": [
+            "humidity"
+          ]
+        }
+      },
+      {
+        "name": "temperature_source",
+        "label": "Temperature Source",
+        "kind": "choice",
+        "values": [
+          "sensor",
+          "forecast"
+        ],
+        "defaultValue": "sensor",
+        "omitDefault": true,
+        "applicability": [
+          {
+            "source": "field",
+            "name": "precision",
+            "operator": "equals",
+            "value": "temperature"
+          }
+        ],
+        "supportedWhen": {
+          "precision": [
+            "temperature"
           ]
         }
       }
@@ -3672,7 +4446,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
           "policy": "keep"
         },
         "sensor": {
-          "policy": "clear"
+          "policy": "hook",
+          "hook": "normalize_weather_fields"
         },
         "unit": {
           "policy": "keep"
@@ -3692,7 +4467,13 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       },
       "unknownOptions": "drop",
       "canonicalOptionOrder": [
-        "large_numbers"
+        "supporting_information",
+        "wind_source",
+        "wind_arrow",
+        "rainfall_source",
+        "pressure_source",
+        "humidity_source",
+        "temperature_source"
       ],
       "migrationActions": [
         "legacy_weather_forecast"
@@ -3720,6 +4501,18 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
     ],
     "options": [
       {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "off",
+          "age",
+          "image_age"
+        ],
+        "defaultValue": "off",
+        "omitDefault": true
+      },
+      {
         "name": "image_label",
         "label": "Show Label",
         "kind": "flag",
@@ -3733,7 +4526,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       },
       {
         "name": "image_modal_mode",
-        "label": "Expanded Image",
+        "label": "Image fit",
         "kind": "choice",
         "values": [
           "fill",
@@ -3770,6 +4563,12 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "name": "image_modal_refresh_trigger",
         "label": "Trigger entity",
         "kind": "text",
+        "omitDefault": true
+      },
+      {
+        "name": "weather_radar",
+        "label": "Weather Radar",
+        "kind": "flag",
         "omitDefault": true
       }
     ],
@@ -3810,12 +4609,14 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       },
       "unknownOptions": "drop",
       "canonicalOptionOrder": [
+        "supporting_information",
         "image_label",
         "image_icon",
         "image_modal_mode",
         "image_modal_refresh_mode",
         "image_modal_refresh_interval",
-        "image_modal_refresh_trigger"
+        "image_modal_refresh_trigger",
+        "weather_radar"
       ],
       "optionHook": "normalize_image_options"
     },
@@ -3858,6 +4659,12 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       {
         "name": "pass64",
         "label": "Password",
+        "kind": "text",
+        "omitDefault": true
+      },
+      {
+        "name": "portal_pass64",
+        "label": "Portal password",
         "kind": "text",
         "omitDefault": true
       },
@@ -3919,6 +4726,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "ssid64",
         "security",
         "pass64",
+        "portal_pass64",
         "hidden",
         "wifi_tabs"
       ]
@@ -3963,6 +4771,12 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       {
         "name": "pass64",
         "label": "Password",
+        "kind": "text",
+        "omitDefault": true
+      },
+      {
+        "name": "portal_pass64",
+        "label": "Portal password",
         "kind": "text",
         "omitDefault": true
       },
@@ -4023,6 +4837,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "ssid64",
         "security",
         "pass64",
+        "portal_pass64",
         "hidden",
         "wifi_tabs"
       ]
@@ -4055,6 +4870,173 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       "unit": "",
       "type": "weather",
       "precision": "tomorrow",
+      "options": ""
+    }
+  },
+  "flights": {
+    "label": "Flights",
+    "allowInSubpage": true,
+    "domains": [
+      "sensor"
+    ],
+    "options": [
+      {
+        "name": "area",
+        "label": "Area view",
+        "kind": "choice",
+        "values": [
+          "current",
+          "entered",
+          "exited"
+        ],
+        "defaultValue": "current",
+        "omitDefault": true
+      },
+      {
+        "name": "title_source",
+        "label": "Title source",
+        "kind": "choice",
+        "values": [
+          "view",
+          "sensor"
+        ],
+        "defaultValue": "view",
+        "omitDefault": true
+      },
+      {
+        "name": "icon_source",
+        "label": "Icon source",
+        "kind": "choice",
+        "values": [
+          "auto",
+          "custom"
+        ],
+        "defaultValue": "auto",
+        "omitDefault": true
+      }
+    ],
+    "normalization": {
+      "fields": {
+        "entity": {
+          "policy": "keep"
+        },
+        "label": {
+          "policy": "keep"
+        },
+        "icon": {
+          "policy": "default_if_empty",
+          "value": "Travel"
+        },
+        "icon_on": {
+          "policy": "default",
+          "value": "Auto"
+        },
+        "sensor": {
+          "policy": "clear"
+        },
+        "unit": {
+          "policy": "clear"
+        },
+        "type": {
+          "policy": "default",
+          "value": "flights"
+        },
+        "precision": {
+          "policy": "clear"
+        },
+        "options": {
+          "policy": "keep"
+        }
+      },
+      "unknownOptions": "drop",
+      "canonicalOptionOrder": [
+        "area",
+        "title_source",
+        "icon_source"
+      ]
+    },
+    "default": {
+      "entity": "",
+      "label": "Current in area",
+      "icon": "Travel",
+      "icon_on": "Auto",
+      "sensor": "",
+      "unit": "",
+      "type": "flights",
+      "precision": "",
+      "options": ""
+    }
+  },
+  "gpio_relay": {
+    "label": "GPIO Relay",
+    "allowInSubpage": true,
+    "domains": [],
+    "options": [
+      {
+        "name": "internal_mode",
+        "label": "Mode",
+        "kind": "choice",
+        "values": [
+          "switch",
+          "push"
+        ],
+        "defaultValue": "switch",
+        "storageField": "sensor",
+        "omitDefault": false
+      }
+    ],
+    "behavior": {
+      "internalRelay": {
+        "defaultIcons": {
+          "switch": "Lightbulb Outline",
+          "push": "Gesture Tap"
+        },
+        "defaultIconOn": "Lightbulb"
+      }
+    },
+    "normalization": {
+      "fields": {
+        "entity": {
+          "policy": "keep"
+        },
+        "label": {
+          "policy": "keep"
+        },
+        "icon": {
+          "policy": "keep"
+        },
+        "icon_on": {
+          "policy": "keep"
+        },
+        "sensor": {
+          "policy": "keep"
+        },
+        "unit": {
+          "policy": "keep"
+        },
+        "type": {
+          "policy": "default",
+          "value": "gpio_relay"
+        },
+        "precision": {
+          "policy": "keep"
+        },
+        "options": {
+          "policy": "clear"
+        }
+      },
+      "unknownOptions": "drop",
+      "canonicalOptionOrder": []
+    },
+    "default": {
+      "entity": "",
+      "label": "",
+      "icon": "Lightbulb Outline",
+      "icon_on": "Lightbulb",
+      "sensor": "",
+      "unit": "",
+      "type": "gpio_relay",
+      "precision": "",
       "options": ""
     }
   }
@@ -4470,6 +5452,18 @@ export const CARD_RUNTIME_SPECS: Readonly<Record<string, CardRuntimeSpec>> = {
       "subpage": true
     }
   },
+  "screensaver": {
+    "driver": "screensaver",
+    "capabilities": {
+      "informationOnly": false,
+      "subscriptions": false,
+      "actions": true,
+      "numericControl": false,
+      "modal": false,
+      "runtimeAllocation": false,
+      "subpage": true
+    }
+  },
   "webhook": {
     "driver": "webhook",
     "capabilities": {
@@ -4527,7 +5521,7 @@ export const CARD_RUNTIME_SPECS: Readonly<Record<string, CardRuntimeSpec>> = {
       "numericControl": false,
       "modal": false,
       "runtimeAllocation": true,
-      "subpage": false
+      "subpage": true
     }
   },
   "timezone": {
@@ -4547,10 +5541,10 @@ export const CARD_RUNTIME_SPECS: Readonly<Record<string, CardRuntimeSpec>> = {
     "capabilities": {
       "informationOnly": true,
       "subscriptions": true,
-      "actions": false,
+      "actions": true,
       "numericControl": false,
-      "modal": false,
-      "runtimeAllocation": false,
+      "modal": true,
+      "runtimeAllocation": true,
       "subpage": true
     }
   },
@@ -4595,7 +5589,31 @@ export const CARD_RUNTIME_SPECS: Readonly<Record<string, CardRuntimeSpec>> = {
     "capabilities": {
       "informationOnly": true,
       "subscriptions": true,
+      "actions": true,
+      "numericControl": false,
+      "modal": true,
+      "runtimeAllocation": true,
+      "subpage": true
+    }
+  },
+  "flights": {
+    "driver": "flights",
+    "capabilities": {
+      "informationOnly": true,
+      "subscriptions": true,
       "actions": false,
+      "numericControl": false,
+      "modal": false,
+      "runtimeAllocation": true,
+      "subpage": true
+    }
+  },
+  "gpio_relay": {
+    "driver": "internal",
+    "capabilities": {
+      "informationOnly": false,
+      "subscriptions": true,
+      "actions": true,
       "numericControl": false,
       "modal": false,
       "runtimeAllocation": false,
@@ -4672,9 +5690,12 @@ export const CARD_CONTRACT_SUBPAGE_TYPE_CODES: Readonly<Record<string, string>> 
   "climate_control": "HC",
   "push": "P",
   "screen_lock": "SL",
+  "screensaver": "SS",
   "webhook": "WH",
   "internal": "I",
-  "subpage": "G"
+  "subpage": "G",
+  "flights": "FL",
+  "gpio_relay": "GR"
 };
 export const CARD_CONTRACT_SUBPAGE_TYPES_BY_CODE: Readonly<Record<string, string>> = {
   "TM": "timer",
@@ -4713,9 +5734,12 @@ export const CARD_CONTRACT_SUBPAGE_TYPES_BY_CODE: Readonly<Record<string, string
   "HC": "climate_control",
   "P": "push",
   "SL": "screen_lock",
+  "SS": "screensaver",
   "WH": "webhook",
   "I": "internal",
-  "G": "subpage"
+  "G": "subpage",
+  "FL": "flights",
+  "GR": "gpio_relay"
 };
 export const CARD_CONTRACT_LARGE_NUMBERS: Readonly<Record<string, LargeNumbersRule>> = {
   "": true,
@@ -4724,12 +5748,6 @@ export const CARD_CONTRACT_LARGE_NUMBERS: Readonly<Record<string, LargeNumbersRu
     "excludedPrecisions": [
       "icon",
       "text"
-    ]
-  },
-  "weather": {
-    "precisions": [
-      "today",
-      "tomorrow"
     ]
   },
   "calendar": true,
@@ -4744,7 +5762,11 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "actions": "actions",
   "active_color": "active_color",
   "alarm_card_type": "alarm_card_type",
+  "area": "area",
+  "battery_entity": "battery_entity",
+  "center_clock": "center_clock",
   "climate_tabs": "climate_tabs",
+  "color_rules": "color_rules",
   "confirm_message": "confirm_message",
   "confirm_no": "confirm_no",
   "confirm_off": "confirm_off",
@@ -4758,12 +5780,15 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "cover_position": "cover_position",
   "cover_tabs": "cover_tabs",
   "date_time_mode": "date_time_mode",
+  "escaped_newlines": "escaped_newlines",
   "fan_light_entity": "fan_light_entity",
   "fan_tabs": "fan_tabs",
   "garage_mode": "garage_mode",
   "gate_mode": "gate_mode",
   "hidden": "hidden",
+  "humidity_source": "humidity_source",
   "icon_display": "icon_display",
+  "icon_source": "icon_source",
   "image_icon": "image_icon",
   "image_label": "image_label",
   "image_modal_mode": "image_modal_mode",
@@ -4780,16 +5805,25 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "media_display": "media_display",
   "media_mode": "media_mode",
   "media_now_playing_controls": "media_now_playing_controls",
+  "media_tabs": "media_tabs",
   "number_display": "number_display",
   "on_pattern": "on_pattern",
   "pass64": "pass64",
   "pin_arm": "pin_arm",
   "pin_disarm": "pin_disarm",
+  "pin_scramble": "pin_scramble",
   "playlist_content_id": "playlist_content_id",
   "playlist_content_type": "playlist_content_type",
+  "playlist_player_label": "playlist_player_label",
   "playlist_player_source": "playlist_player_source",
+  "portal_pass64": "portal_pass64",
+  "power_entity": "power_entity",
+  "pressure_source": "pressure_source",
+  "rainfall_source": "rainfall_source",
+  "screensaver_on_lock": "screensaver_on_lock",
   "script_fields": "script_fields",
   "security": "security",
+  "show_status": "show_status",
   "speaker_group_entity": "speaker_group_entity",
   "ssid64": "ssid64",
   "state_entity": "state_entity",
@@ -4803,13 +5837,20 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "state_precision": "state_precision",
   "state_unit": "state_unit",
   "subpage_kind": "subpage_kind",
+  "supporting_information": "supporting_information",
+  "temperature_source": "temperature_source",
   "temperature_step": "temperature_step",
+  "threshold_colors": "threshold_colors",
   "time_unit": "time_unit",
+  "title_source": "title_source",
   "vacuum_mode": "vacuum_mode",
   "volume_max": "volume_max",
   "weather_mode": "weather_mode",
+  "weather_radar": "weather_radar",
   "webhook_headers": "webhook_headers",
-  "wifi_tabs": "wifi_tabs"
+  "wifi_tabs": "wifi_tabs",
+  "wind_arrow": "wind_arrow",
+  "wind_source": "wind_source"
 };
 
 function cardContractListContains(list: readonly string[] | undefined, value: string): boolean {

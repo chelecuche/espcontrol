@@ -1,13 +1,15 @@
-import { normalizeCoverArtDelay, normalizeHomeAssistantArtworkEndpointMode, normalizeHomeAssistantArtworkProtocol, normalizeScreensaverCameraImageMode } from "../model/settings";
+import { normalizeCoverArtDelay, normalizeHomeAssistantArtworkEndpointMode, normalizeHomeAssistantArtworkProtocol, normalizeScreensaverCameraImageMode, normalizeScreensaverCameraDimming } from "../model/settings";
 import type { EntityStateFeature } from "./entity_state";
 import type { ApplicationApiFeature } from "./api";
 export interface ArtworkPostApiFeature {
     postPresenceSensorEntity(value?: any): any;
     postScreensaverCameraEntity(value?: any): any;
     postScreensaverCameraImageMode(value?: any): any;
+    postScreensaverCameraDimming(value?: any): any;
     postMediaPlayerSleepPrevention(on?: any): any;
     postMediaPlayerSleepPreventionEntity(value?: any): any;
     postCoverArtPlaybackControl(on?: any): any;
+    postCoverArtTrackControls(on: boolean): any;
     postCoverArtScreensaver(on?: any): any;
     postClockOverlay(on?: any): any;
     postMetadataOverlay(on?: any): any;
@@ -23,12 +25,14 @@ export interface ArtworkPostApiFeature {
     homeAssistantArtworkPortPostUrls(value?: any): any;
     postHomeAssistantArtworkPort(value?: any): any;
     postHomeAssistantArtworkProtocol(value?: any): any;
+    postHomeAssistantArtworkHost(value?: any): any;
     postHomeAssistantArtworkEndpointMode(value?: any): any;
+    readHomeAssistantArtworkEndpointState(field: "status" | "health"): Promise<string>;
 }
 
 export function createArtworkPostApiFeature(
     entityState: Pick<EntityStateFeature, "entityName" | "entityObjectIds" | "entityPostUrls">,
-    requestApi: Pick<ApplicationApiFeature, "post" | "postTextWithObjectIds" | "postSwitchWithObjectIds" | "postSelectWithObjectIds">,
+    requestApi: Pick<ApplicationApiFeature, "post" | "postTextWithObjectIds" | "postSwitchWithObjectIds" | "postSelectWithObjectIds" | "getJsonFirst" | "entityDetailPaths">,
 ): ArtworkPostApiFeature {
     const { entityName, entityObjectIds, entityPostUrls } = entityState;
     const { post, postTextWithObjectIds, postSwitchWithObjectIds, postSelectWithObjectIds } = requestApi;
@@ -38,6 +42,9 @@ export function createArtworkPostApiFeature(
     }
     function postScreensaverCameraEntity(this: any, value?: any) {
         return postTextWithObjectIds(entityName("screen_saver_camera_entity"), entityObjectIds("screen_saver_camera_entity"), value);
+    }
+    function postScreensaverCameraDimming(this: any, value?: any) {
+        return post(entityPostUrls("number", entityName("screen_saver_camera_dimming"), entityObjectIds("screen_saver_camera_dimming"), "set?value=" + encodeURIComponent(normalizeScreensaverCameraDimming(value))));
     }
     function postScreensaverCameraImageMode(this: any, value?: any) {
         return postSelectWithObjectIds(entityName("screen_saver_camera_image_mode"), entityObjectIds("screen_saver_camera_image_mode"), normalizeScreensaverCameraImageMode(value));
@@ -50,6 +57,10 @@ export function createArtworkPostApiFeature(
     }
     function postCoverArtPlaybackControl(this: any, on?: any) {
         return postSwitchWithObjectIds(entityName("screen_saver_cover_art_playback_control"), entityObjectIds("screen_saver_cover_art_playback_control"), on);
+    }
+    function postCoverArtTrackControls(on: boolean) {
+        const key = "screen_saver_cover_art_track_controls";
+        return postSwitchWithObjectIds(entityName(key), entityObjectIds(key), on);
     }
     function postCoverArtScreensaver(this: any, on?: any) {
         return postSwitchWithObjectIds(entityName("screen_saver_cover_art"), entityObjectIds("screen_saver_cover_art"), on);
@@ -96,16 +107,27 @@ export function createArtworkPostApiFeature(
     function postHomeAssistantArtworkProtocol(this: any, value?: any) {
         return postSelectWithObjectIds(entityName("home_assistant_artwork_protocol"), entityObjectIds("home_assistant_artwork_protocol"), normalizeHomeAssistantArtworkProtocol(value));
     }
+    function postHomeAssistantArtworkHost(this: any, value?: any) {
+        return postTextWithObjectIds(entityName("home_assistant_artwork_host"), entityObjectIds("home_assistant_artwork_host"), String(value || "").trim().slice(0, 253));
+    }
     function postHomeAssistantArtworkEndpointMode(this: any, value?: any) {
         return postSelectWithObjectIds(entityName("home_assistant_artwork_endpoint_mode"), entityObjectIds("home_assistant_artwork_endpoint_mode"), normalizeHomeAssistantArtworkEndpointMode(value));
+    }
+    async function readHomeAssistantArtworkEndpointState(field: "status" | "health"): Promise<string> {
+        const key = field === "status" ? "home_assistant_artwork_endpoint_status" : "home_assistant_artwork_endpoint_health";
+        const paths = requestApi.entityDetailPaths("text_sensor", [entityName(key), ...entityObjectIds(key)], "state");
+        const data = await requestApi.getJsonFirst(paths);
+        return String(data?.state ?? data?.value ?? "");
     }
     return {
         postPresenceSensorEntity,
         postScreensaverCameraEntity,
         postScreensaverCameraImageMode,
+        postScreensaverCameraDimming,
         postMediaPlayerSleepPrevention,
         postMediaPlayerSleepPreventionEntity,
         postCoverArtPlaybackControl,
+        postCoverArtTrackControls,
         postCoverArtScreensaver,
         postClockOverlay,
         postMetadataOverlay,
@@ -121,6 +143,8 @@ export function createArtworkPostApiFeature(
         homeAssistantArtworkPortPostUrls,
         postHomeAssistantArtworkPort,
         postHomeAssistantArtworkProtocol,
+        postHomeAssistantArtworkHost,
         postHomeAssistantArtworkEndpointMode,
+        readHomeAssistantArtworkEndpointState,
     };
 }

@@ -17,6 +17,71 @@ class ReconnectRecoveryTest(unittest.TestCase):
         self.core = (ROOT / "common/device/core_infra.yaml").read_text()
         self.image = (ROOT / "components/espcontrol/button_grid_image.h").read_text()
 
+    def test_discovery_boot_callback_survives_device_package_merging(self):
+        # A mapping-form on_boot is replaced by later list-form device hooks.
+        # Inspect ESPHome's actual merged entry points, not the shared source:
+        # without this callback, discovery succeeds but image cards see no URL.
+        from esphome.components.packages import resolve_packages
+        from esphome.core import CORE
+        from esphome.yaml_util import load_yaml
+
+        configurations = sorted((ROOT / "builds").glob("*.factory.yaml"))
+        self.assertTrue(configurations)
+        for path in configurations:
+            with self.subTest(device=path.name):
+                CORE.reset()
+                CORE.config_path = str(path)
+                try:
+                    config = resolve_packages(load_yaml(path))
+                    hooks = config["esphome"]["on_boot"]
+                    self.assertIsInstance(hooks, list)
+                    callbacks = [hook for hook in hooks if "set_change_callback" in str(hook)]
+                    self.assertEqual(len(callbacks), 1, "Artwork discovery boot callback was lost")
+                    hook = callbacks[0]
+                    self.assertEqual(hook["priority"], 250)
+                    self.assertIn("cover_art_resolve_home_assistant_base_url", str(hook))
+                    self.assertIn("home_assistant_artwork_endpoint_mode_migrated", str(hook))
+                    self.assertIn({"script.execute": "cover_art_resubscribe"}, hook["then"])
+                finally:
+                    CORE.reset()
+
+    def test_setup_navigation_before_delayed_state_subscription(self):
+        # HA's authenticated connect hook runs once; state subscriptions may
+        # arrive later. Exercise the actual navigation predicate for each
+        # transport rather than leaving first-time setup stuck in that gap.
+        for filename in ("connectivity.yaml", "connectivity_deployed.yaml",
+                         "connectivity_ethernet.yaml"):
+            with self.subTest(transport=filename):
+                source = (ROOT / "common/addon" / filename).read_text()
+                script = source.split("  - id: ha_restore_after_api\n", 1)[1]
+                predicate = re.search(r"lambda: 'return ([^']+);'", script).group(1)
+                harness = r'''
+#include <cassert>
+#define id(value) value
+bool api_connected = false;
+bool state_subscribed = false;
+bool ha_connection_warning_active = false;
+bool ha_api_connected() { return api_connected; }
+bool ha_api_state_connected() { return state_subscribed; }
+bool can_restore() { return PREDICATE; }
+int main() {
+  assert(!can_restore());
+  api_connected = true;
+  assert(can_restore());  // HA authenticated; subscription not ready yet.
+  state_subscribed = true;
+  assert(can_restore());
+  ha_connection_warning_active = true;
+  assert(!can_restore());  // Warning poll owns repair-screen recovery.
+}
+'''.replace("PREDICATE", predicate)
+                with tempfile.TemporaryDirectory() as directory:
+                    cpp = Path(directory) / "setup_navigation.cpp"
+                    binary = Path(directory) / "setup_navigation"
+                    cpp.write_text(harness)
+                    subprocess.run([*shlex.split(os.environ.get("CXX", "c++")),
+                                    "-std=c++17", str(cpp), "-o", str(binary)], check=True)
+                    subprocess.run([str(binary)], check=True)
+
     def test_recovery_has_one_restartable_owner_and_yields_first(self):
         script = self.core.split("  - id: ha_refresh_after_connect\n", 1)[1]
         self.assertIn("    mode: restart\n", script)
@@ -26,7 +91,7 @@ class ReconnectRecoveryTest(unittest.TestCase):
 
     def test_only_ha_clients_start_recovery(self):
         connect = self.core.split("  on_client_connected:\n", 1)[1].split("  on_client_disconnected:", 1)[0]
-        self.assertRegex(connect, r'(?s)if \(client_info.find\("Home Assistant"\).*?\{\s*id\(ha_refresh_after_connect\).execute')
+        self.assertRegex(connect, r'(?s)if \(client_info.find\("Home Assistant"\).*?\{\s*id\(espcontrol_app\).home_assistant_endpoint\(\).invalidate_connection\(\);\s*id\(ha_refresh_after_connect\).execute')
         self.assertNotIn("delay:", connect)  # no detached old-connection timers
 
     def test_disconnect_preserves_replacement_recovery(self):

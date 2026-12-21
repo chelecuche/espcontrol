@@ -6,6 +6,7 @@
     "image"
   ],
   "options": [
+    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["off", "age", "image_age"], "defaultValue": "off", "omitDefault": true},
     {
       "name": "image_label",
       "label": "Show Label",
@@ -20,7 +21,7 @@
     },
     {
       "name": "image_modal_mode",
-      "label": "Expanded Image",
+      "label": "Image fit",
       "kind": "choice",
       "values": [
         "fill",
@@ -57,6 +58,12 @@
       "name": "image_modal_refresh_trigger",
       "label": "Trigger entity",
       "kind": "text",
+      "omitDefault": true
+    },
+    {
+      "name": "weather_radar",
+      "label": "Weather Radar",
+      "kind": "flag",
       "omitDefault": true
     }
   ],
@@ -97,12 +104,14 @@
     },
     "unknownOptions": "drop",
     "canonicalOptionOrder": [
+      "supporting_information",
       "image_label",
       "image_icon",
       "image_modal_mode",
       "image_modal_refresh_mode",
       "image_modal_refresh_interval",
-      "image_modal_refresh_trigger"
+      "image_modal_refresh_trigger",
+      "weather_radar"
     ],
     "optionHook": "normalize_image_options"
   },

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Compile and exercise the pure cover-art policy, layout, and state helpers."""
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -143,11 +144,11 @@ int main() {
   assert(!policy_allows_display(p) && !policy_allows_download(p));
   p.hide_external_input = false; p.schedule_blocks = true;
   assert(!policy_allows_display(p) && policy_allows_download(p));
-  p.schedule_blocks = false; p.voice_interaction_active = true; assert(!policy_allows_display(p));
+  p.schedule_blocks = false; p.alarm_takeover_active = true; assert(!policy_allows_display(p));
   assert(feature_allowed(true, true, true, false, false));
   assert(!feature_allowed(true, true, true, true, true));
-  assert(display_allowed(true, true, true, true, false, false, false, false, false));
-  assert(!display_allowed(true, true, true, true, false, false, false, true, false));
+  assert(display_allowed(true, true, true, true, false, false, false, false));
+  assert(!display_allowed(true, true, true, true, false, false, false, true));
   auto ten = cover_art_layout("guition-esp32-p4-jc8012p4a1", "0", 1280, 800, 800, 506);
   assert(ten.split && ten.art_size == 800 && ten.panel_x == 840);
   auto ten_v2 = cover_art_layout("guition-esp32-p4-jc8012p4a1-v2", "90", 800, 1280, 800, 506);
@@ -173,7 +174,8 @@ int main() {
   auto seven_v2 = cover_art_layout("guition-esp32-p4-jc1060p470-v2", "0", 1024, 600, 600, 260);
   assert(seven_v2.split && seven_v2.art_size == 600 && seven_v2.panel_x == 615);
   // The 7-inch font has 89px lines with -8px spacing: four lines use 332px.
-  for (const auto &slug : {"guition-esp32-p4-jc1060p470", "guition-esp32-p4-jc1060p470-v2"}) {
+  for (const auto &slug : {"guition-esp32-p4-jc1060p470", "guition-esp32-p4-jc1060p470-v2",
+                           "guition-esp32-p4-jc1060p470-v3"}) {
     for (const auto &rotation : {"0", "180"}) {
       const auto layout = cover_art_layout(slug, rotation, 1024, 600, 600, 260);
       const auto button = playback_button_layout(layout, 89, -8);
@@ -189,8 +191,19 @@ int main() {
       assert(layout.title_max_lines == 0 && layout.title_max_height == 162);
     }
   }
+  // Both 4.3-inch chip revisions must retain the portrait layout and rotation convention.
+  for (const auto &rotation : {"0", "90", "180", "270"}) {
+    const auto original = cover_art_layout("guition-esp32-p4-jc4880p443", rotation, 480, 800, 480, 130);
+    const auto v3 = cover_art_layout("guition-esp32-p4-jc4880p443-v3", rotation, 480, 800, 480, 130);
+    assert(v3.split && v3.screen_width == original.screen_width && v3.screen_height == original.screen_height);
+    assert(v3.panel_x == original.panel_x && v3.panel_y == original.panel_y);
+    assert(v3.title_max_lines == original.title_max_lines && v3.title_max_height == original.title_max_height);
+    assert(rotation_is_landscape("guition-esp32-p4-jc4880p443-v3", rotation) ==
+           rotation_is_landscape("guition-esp32-p4-jc4880p443", rotation));
+  }
   auto four = cover_art_layout("guition-esp32-p4-jc4880p443", "90", 800, 480, 480, 220);
   assert(four.screen_width == 800);
+  assert(playback_button_layout(four).size == 112);
   // Three 69px title lines leave room for artist and elapsed time above the
   // playback control in both landscape rotations of the 4.3-inch display.
   for (const auto &rotation : {"90", "270"}) {
@@ -209,7 +222,8 @@ int main() {
   }
   auto square = cover_art_layout("esp32-p4-86", "0", 720, 720, 800, 495);
   assert(!square.split && square.art_size == 720 && square.panel_padding == 36);
-  for (const auto &slug : {"guition-esp32-s3-4848s040", "esp32-p4-86"}) {
+  assert(playback_button_layout(square).size == 144);
+  for (const auto &slug : {"guition-esp32-s3-4848s040", "esp32-p4-86", "esp32-p4-86-v3"}) {
     const bool s3 = std::string(slug) == "guition-esp32-s3-4848s040";
     const int side = s3 ? 480 : 720;
     const int title_line = s3 ? 82 : 123;
@@ -235,13 +249,27 @@ int main() {
        cover_art_layout("guition-esp32-s3-4848s040", "0", 480, 480, 480, 330),
        cover_art_layout("guition-esp32-p4-jc4880p443", "0", 480, 800, 480, 130)}) {
     const auto button = playback_button_layout(layout);
-    assert(button.size >= 80 && button.size <= 112);
+    assert(button.size >= 80 && button.size <= 144);
     assert(button.panel_width > 0 && button.panel_height > 0 && button.title_max_height > 0);
     const int button_x = layout.screen_width - button.margin - button.size;
     const int button_y = layout.screen_height - button.margin - button.size;
     assert(layout.panel_x + button.panel_width <= button_x ||
            layout.panel_y + button.panel_height <= button_y);
+    const auto track = track_controls_layout(layout, button);
+    assert(track.width > 2 * track.height && track.width <= layout.screen_width - 2 * button.margin);
+    assert(track.panel_height > 0 && track.panel_height <= layout.panel_height);
+    assert(track.panel_y + track.panel_height <= std::min(button_y,
+           layout.screen_height - button.margin - track.height));
+    if (layout.split && layout.screen_height > layout.screen_width) {
+      assert(track.panel_y > layout.art_y + layout.art_size);
+      assert(track.panel_height >= 69 + 47 + 28 + 10 + 14);
+    }
   }
+  PlaybackControl without_resume;
+  assert(without_resume.begin("player.a", "playing", 1) == PlaybackCommand::PAUSE);
+  assert(without_resume.pending());
+  without_resume.observe("player.a", "paused", 2, false);
+  assert(!without_resume.pending() && !without_resume.retains_pause("player.a"));
   RuntimeState s; assert(!s.needs_download()); s.select_source("track-a"); assert(s.needs_download());
   s.begin_download("track-a?refresh=1"); s.select_source("track-b");
   assert(s.apply_download("track-a?refresh=1") && s.loaded_url == "track-a" && s.needs_download());
@@ -260,11 +288,11 @@ int main() {
   s.select_source("entity-b"); assert(s.retry_count == 0 && s.refresh_needed);
   s.begin_download("entity-b"); assert(!s.apply_download("entity-a"));
   assert(s.apply_download("entity-b") && s.current_image_loaded());
-  // Rapid play/pause policy changes cannot bypass alarm, voice, schedule, or source filtering.
-  assert(display_allowed(true, true, true, true, false, false, false, false, false));
-  assert(!display_allowed(true, false, true, true, false, false, false, false, false));
-  assert(!display_allowed(true, true, true, false, false, false, false, false, false));
-  assert(!display_allowed(true, true, true, true, false, false, true, false, false));
+  // Rapid play/pause policy changes cannot bypass alarm, schedule, or source filtering.
+  assert(display_allowed(true, true, true, true, false, false, false, false));
+  assert(!display_allowed(true, false, true, true, false, false, false, false));
+  assert(!display_allowed(true, true, true, false, false, false, false, false));
+  assert(!display_allowed(true, true, true, true, false, false, true, false));
   // Rotations remain deterministic when events repeat or arrive after boot.
   auto portrait_again = cover_art_layout("guition-esp32-p4-jc1060p470", "90", 600, 1024, 600, 260);
   auto portrait_repeat = cover_art_layout("guition-esp32-p4-jc1060p470", "90", 600, 1024, 600, 260);
@@ -361,24 +389,17 @@ for required in (
         raise SystemExit(f"P4 artwork job safety contract missing: {required}")
 
 jpeg_decoder = (ROOT / "components" / "artwork_image" / "jpeg_image.cpp").read_text(encoding="utf-8")
-for required in (
-    """if (!this->set_size(target_width, target_height)) {
-      p4_release_jpeg_workspace();
-      return DECODE_ERROR_OUT_OF_MEMORY;
-    }""",
-    """if (!this->set_size(info.width, info.height)) {
-      p4_release_jpeg_workspace();
-      return DECODE_ERROR_OUT_OF_MEMORY;
-    }""",
-):
-    if required not in jpeg_decoder:
-        raise SystemExit("P4 JPEG workspace must be released after image buffer allocation failure")
+# Exercise buffer ownership on success and failure instead of requiring a
+# particular spelling of manual cleanup; the decoder now uses scoped ownership.
+subprocess.run(
+    [sys.executable, str(ROOT / "tests/firmware/p4_jpeg_memory_test.py")], check=True
+)
 
 if 'if (err == ESP_ERR_NOT_SUPPORTED) {' not in jpeg_decoder:
     raise SystemExit("P4 JPEG unsupported-format fallback must be handled explicitly")
 if 'ESP_LOGD(TAG, "ESP32-P4 JPEG format is not hardware-supported; using software decoder");' not in jpeg_decoder:
     raise SystemExit("P4 JPEG unsupported-format fallback must be debug-level")
-if 'ESP_LOGW(TAG, "ESP32-P4 JPEG hardware rejected image (error %d); using software decoder", err);' not in jpeg_decoder:
+if 'ESP_LOGW(TAG, "ESP32-P4 JPEG decode error=%d output=%u expected=%zu; using software decoder"' not in jpeg_decoder:
     raise SystemExit("P4 JPEG unexpected hardware failures must remain warnings")
 
 image_cards = (ROOT / "components" / "espcontrol" / "button_grid_image.h").read_text(encoding="utf-8")
@@ -438,7 +459,7 @@ if ".sp-media-cover-tint{position:absolute;inset:-2px;background:rgba(49,49,49,.
     raise SystemExit("Web preview media cover tint must use the 60% standard card grey")
 for required in (
     ".sp-btn-big .sp-media-cover-details-title{font-size:var(--media-cover-artist)}",
-    ".sp-btn-big.sp-media-cover-control-fonts .sp-media-cover-details-title{font-size:calc(var(--btn-label)*1.75)}",
+    ".sp-btn-big.sp-media-cover-control-fonts .sp-media-cover-details-title{font-size:var(--media-control-title)}",
     ".sp-btn-extra-large .sp-media-cover-details-title,.sp-btn-portrait-large .sp-media-cover-details-title{font-size:var(--media-cover-title)}",
     ".sp-btn-extra-large .sp-media-cover-details-row .sp-media-now-artist,.sp-btn-portrait-large .sp-media-cover-details-row .sp-media-now-artist{font-size:var(--media-cover-artist)}",
     ".sp-btn-extra-large .sp-media-cover-details-row .sp-media-now-artist{font-weight:300}",
@@ -670,7 +691,7 @@ cover_details = media[cover_details_start:cover_details_end]
 for required in (
     "lv_obj_t *artist_lbl = lv_label_create(s.btn);",
     "ctx->artist_lbl = artist_lbl;",
-    "lv_obj_add_flag(s.text_lbl, LV_OBJ_FLAG_HIDDEN);",
+    "espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.text_lbl, true);",
     "media_cover_art_title_line_limit(row_span, col_span)",
 ):
     if required not in cover_details:
@@ -854,7 +875,7 @@ screen = (ROOT / "common/device/screen_cover_art.yaml").read_text()
 touch = yaml_script_body(screen, "cover_art_handle_touch") or ""
 for required in (
     "!id(espcontrol_app).display().target_mode_is(espcontrol::DisplayMode::COVER_ART)",
-    "lv_obj_has_flag(id(cover_art_screensaver), LV_OBJ_FLAG_HIDDEN)",
+    "espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_screensaver))",
     "script.execute: cover_art_pause_after_touch",
     "script.wait: cover_art_pause_after_touch",
     "script.execute: screensaver_wake",
@@ -870,8 +891,8 @@ assert "update_connection(ha_api_state_connected())" in connection
 assert "script.execute: cover_art_return_home_after_playback" in connection
 
 progress = yaml_script_body(screen, "cover_art_refresh_progress") or ""
-assert "const bool time_was_hidden = lv_obj_has_flag(id(cover_art_time_label), LV_OBJ_FLAG_HIDDEN);" in progress
-assert "if (time_was_hidden != lv_obj_has_flag(id(cover_art_time_label), LV_OBJ_FLAG_HIDDEN))" in progress
+assert "const bool time_was_hidden = espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_time_label));" in progress
+assert "if (time_was_hidden != espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_time_label)))" in progress
 assert "id(cover_art_fit_artist_text).execute();" in progress
 # Both early exits (external input and missing duration) and normal playback
 # must refit after visibility changes, while steady per-second updates skip it.
@@ -894,22 +915,32 @@ assert '''if (id(cover_art_playback_control).retains_pause(cover_entity)) {
                   id(cover_art_show_track_overlay).execute();''' in playback
 fallback = yaml_script_body(screen, "cover_art_show_black_screen") or ""
 assert "retains_pause(id(cover_art_active_media_player_entity))" in fallback
-assert "lv_obj_set_style_text_color(id(cover_art_playback_icon), lv_color_hex(0xFFFFFF), LV_PART_MAIN);" in fallback
+assert "id: cover_art_style_playback_controls" in fallback
 accent_script = yaml_script_body(screen, "cover_art_extract_accent_color") or ""
-assert "espcontrol::cover_art::playback_icon_color(" in accent_script
-assert "rgb(button_color), rgb(pressed_color)" in accent_script
-assert "lv_obj_set_style_text_color(id(cover_art_playback_icon), lv_color_hex(icon_color), LV_PART_MAIN);" in accent_script
+assert "id(cover_art_style_playback_controls).execute(" in accent_script
+playback_style = yaml_script_body(screen, "cover_art_style_playback_controls") or ""
+assert "espcontrol::cover_art::playback_icon_color(" in playback_style
+assert "rgb(button_color), rgb(pressed_color)" in playback_style
+assert "id(cover_art_playback_icon), id(cover_art_track_previous_icon)" in playback_style
+assert "lv_obj_set_style_bg_color(id(cover_art_track_controls), button_color" in playback_style
 setting = yaml_script_body(screen, "cover_art_refresh_playback_setting") or ""
 assert "${cover_art_square_overlay} && !id(cover_art_playback_control_enabled).state" in setting
 assert "script.execute: cover_art_return_home_after_playback" in setting
 assert "id(cover_art_playback_control).reset()" in setting
 assert "id(cover_art_layout_signature).clear()" in setting
 assert "script.execute: cover_art_apply_responsive_layout" in setting
-assert "!id(cover_art_playback_control_enabled).state) return;" in control
+assert "const bool round_control_enabled" in control
+assert "observe(cover_entity, state_text, millis(), can_resume);" in playback
 layout_script = yaml_script_body(screen, "cover_art_apply_responsive_layout") or ""
 compensation_call = "apply_width_compensation(id(cover_art_playback_button), icon_width_compensation_percent());"
 assert compensation_call in layout_script
 assert layout_script.index(compensation_call) < layout_script.index("if (signature ==")
 assert "!${cover_art_square_overlay} || id(cover_art_playback_control_enabled).state" in layout_script
-assert "lv_obj_add_flag(id(cover_art_playback_button), LV_OBJ_FLAG_HIDDEN)" in layout_script
+assert "script.execute: cover_art_update_playback_control" in layout_script
+playback_update = yaml_script_body(screen, "cover_art_update_playback_control") or ""
+assert "espcontrol::screensaver_pin().cover_art_playback_allowed()" in playback_update
+assert "!${cover_art_square_overlay} || id(cover_art_playback_control_enabled).state" in playback_update
+assert "espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_playback_button), true)" in playback_update
+pin_refresh = yaml_script_body((ROOT / "common/addon/backlight.yaml").read_text(), "screensaver_pin_refresh_ui") or ""
+assert "script.execute: cover_art_update_playback_control" in pin_refresh
 print("Cover art policy, layout, and state contract checks passed.")

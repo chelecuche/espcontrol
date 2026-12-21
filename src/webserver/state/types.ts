@@ -1,5 +1,7 @@
+import type { PanelConfigDocument } from "../model/panel_config";
 import type { CardConfig } from "../contracts/types";
 import type { ClipboardEntry } from "../features/clipboard";
+import type { PageCardClipboard } from "../model/page_card_transfer";
 import type { SlotSizeMap } from "../model/grid";
 
 export interface DeviceConfigFeatures {
@@ -17,10 +19,15 @@ export interface DeviceConfigFeatures {
 }
 
 export interface DeviceConfig {
+  readonly cardRadiusPixels?: number;
+  readonly cardCurveRadii?: Readonly<Record<string, number>>;
+  readonly continuousCorners?: boolean;
   readonly slots: number;
   readonly cols: number;
   readonly rows: number;
   readonly screenSize: string;
+  readonly displayWidth?: number;
+  readonly displayHeight?: number;
   readonly dragMode: "swap" | "displace";
   readonly dragAnimation: boolean;
   readonly imageSlotCapacity: number;
@@ -36,6 +43,7 @@ export interface DeviceConfig {
   readonly portrait?: {
     readonly cols: number;
     readonly rows: number;
+    readonly slots?: number;
     readonly screen: {
       readonly width: string;
       readonly aspect: string;
@@ -86,10 +94,13 @@ export interface RuntimeSubpage {
   grid: number[];
   sizes: SlotSizeMap;
   backLabel?: string;
+  backColor?: string;
 }
 
 export interface AppClipboard {
   buttons: ClipboardEntry[];
+  cut?: boolean;
+  native?: PageCardClipboard & { readonly cut: boolean };
 }
 
 export interface SettingsDraft {
@@ -112,7 +123,10 @@ export interface AppState {
   onColor: string;
   selectedSlots: number[];
   lastClickedSlot: number;
-  clockBarSelectedItem: string;
+  clockBarLayout: import("../model/clock_bar").ClockBarLayout | null;
+  clockBarLayoutSupported: boolean;
+  clockBarLayoutSaving: boolean;
+  clockBarSelectedItems: string[];
   activeTab: string;
   _indoorOn: boolean;
   _outdoorOn: boolean;
@@ -124,6 +138,7 @@ export interface AppState {
   _clockBarTemperatureEntitiesReceived: boolean;
   _clockBarTemperatureVisibilityReceived: boolean;
   temperatureUnit: string;
+  forecastOrder: string;
   clockBarOn: boolean;
   _clockBarStateValues: Record<string, boolean>;
   clockBarTimeOn: boolean;
@@ -139,15 +154,22 @@ export interface AppState {
   alarmDelayFinalCountdown: number;
   networkTransport: string;
   wifiStrengthPercent: number;
+  clockBarTemperaturePrecision: number;
   temperatureDegreeSymbolOn: boolean;
   subpageChevronsOn: boolean;
   presenceEntity: string;
+  screensaverSensorSupported: boolean;
+  screensaverSensor: { entity: string; label: string; unit: string };
   screensaverCameraEntity: string;
   screensaverCameraSupported: boolean;
+  clockDateSupported: boolean;
+  clockDateOn: boolean;
   clockOverlaySupported: boolean;
   screensaverMetadataEntity: string;
   metadataOverlayOn: boolean;
   screensaverCameraImageMode: string;
+  screensaverCameraDimming: number;
+  screensaverCameraDimmingSupported: boolean;
   mediaPlayerSleepPreventionOn: boolean;
   mediaPlayerSleepPreventionEntity: string;
   coverArtScreensaverOn: boolean;
@@ -158,12 +180,15 @@ export interface AppState {
   coverArtFilteringEnabled: boolean;
   coverArtDelay: number;
   coverArtPlaybackControlOn: boolean;
+  coverArtTrackControlsOn: boolean;
   coverArtTrackOverlayDuration: number;
   coverArtHideExternalInputOn: boolean;
   homeAssistantArtworkProtocol: string;
+  homeAssistantArtworkHost: string;
   coverArtHomeAssistantPort: number;
   homeAssistantArtworkEndpointMode: string;
   homeAssistantArtworkEndpointStatus: string;
+  homeAssistantArtworkEndpointHealth: string;
   screensaverMode: string;
   _screensaverModeReceived: boolean;
   screensaverAction: string;
@@ -183,6 +208,16 @@ export interface AppState {
   brightnessDayVal: number;
   brightnessNightVal: number;
   brightnessMode: string;
+  themeMode: string;
+  cardCurve: string;
+  cardCurveSupported: boolean;
+  volumeIncrement?: string;
+  themeAutoMethod: string;
+  themeActive: string;
+  themeLightStart: string;
+  themeDarkStart: string;
+  themeSunriseOffset: number;
+  themeSunsetOffset: number;
   manualBrightnessVal: number;
   brightnessDawnTime: string;
   brightnessDuskTime: string;
@@ -221,11 +256,13 @@ export interface AppState {
   sunset: string;
   firmwareVersion: string;
   firmwareLatestVersion: string;
+  firmwareLatestReleaseDate: string;
   firmwareUpdateState: string;
   firmwareReleaseUrl: string;
   firmwareChecking: boolean;
   firmwareVersionRefreshPending: boolean;
   firmwareInstallTargetVersion: string;
+  firmwareWebOtaDownloadPending: boolean;
   firmwareInstallPostPending: boolean;
   firmwareInstallStatus: string;
   firmwareInstallError: string;
@@ -248,6 +285,7 @@ export interface AppState {
   c6FirmwareInstalling: boolean;
   autoUpdate: boolean;
   updateFrequency: string;
+  firmwareReleaseChannel: "Stable" | "Latest" | "Nightly" | null;
   updateFreqOptions: string[];
   configLocked: boolean;
   configLockReason: string;
@@ -255,6 +293,12 @@ export interface AppState {
   clockBarTempRestoreIndoor: boolean;
   clockBarTempRestoreOutdoor: boolean;
   clockBarTempRestoreEntities: string[];
+  nativePanelDocument: PanelConfigDocument | null;
+  nativePageSnapshotLoaded: boolean;
+  nativeHasNestedPages: boolean;
+  nativeConfigReadOnly: boolean;
+  nativeConfigLoading: boolean;
+  nativeTransferActive: boolean;
   subpages: Record<string, RuntimeSubpage>;
   subpageRaw: Record<string, Record<string, string>>;
   subpageSavePending: Record<string, string>;
@@ -265,4 +309,5 @@ export interface AppState {
   settingsDraft: SettingsDraft | null;
   entityPostPaths: Record<string, string>;
   entityNames: Record<string, string[]>;
+  entityCatalogRecords: Record<string, Record<string, any>>;
 }

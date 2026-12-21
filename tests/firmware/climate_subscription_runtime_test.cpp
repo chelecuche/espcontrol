@@ -6,6 +6,8 @@
 #include <cstdlib>
 #include <functional>
 #include <memory>
+#include <limits>
+#include <new>
 #include <string>
 #include <vector>
 
@@ -13,13 +15,14 @@
 #include "climate_subscription_policy.h"
 #include "climate_target_logic.h"
 #include "ha_read_coordinator.h"
+#include "theme_palette.h"
 
 using ClimateTargetKind = espcontrol::climate::TargetKind;
 struct lv_obj_t {};
 struct lv_font_t {};
 struct lv_timer_t { void (*callback)(lv_timer_t *); };
 constexpr int MAX_GRID_SLOTS = 32, MAX_SUBPAGE_ITEMS = 64;
-constexpr uint32_t DEFAULT_SLIDER_COLOR = 0, SECONDARY_GREY = 0, TERTIARY_GREY = 0;
+constexpr uint32_t DEFAULT_ACCENT_COLOR = 0;
 constexpr size_t HA_SHORT_STATE_MAX_LEN = 64, HA_FRIENDLY_NAME_MAX_LEN = 128;
 constexpr size_t HA_TEXT_SENSOR_STATE_MAX_LEN = 256;
 
@@ -141,7 +144,10 @@ void remove_card(ClimateControlCtx *ctx) {
 void reset() {
   while (climate_control_ref_count()) remove_card(climate_control_refs()[0]);
   if (!timers.empty()) run_maintenance();
-  coordinator = Coordinator{};
+  // A coordinator's registered callbacks refer to its address. Reconstruct
+  // the fixture rather than moving/copying a live subscription owner.
+  coordinator.~Coordinator();
+  new (&coordinator) Coordinator();
   callback_owner = nullptr;
   reannouncements = 0;
   on_reannounce = {};
@@ -154,9 +160,9 @@ void fixture_registers_only_needed_attributes() {
     coordinator.subscribe("sensor.other_" + std::to_string(i), "", [](auto) {}, 1);
   for (const auto &card : fixture_cards) {
     add_card(card.entity, card.tabs);
-    for (const char *attribute : {"supported_features", "hvac_modes", "preset_modes", "fan_modes", "swing_modes"})
+    for (const char *attribute : {"supported_features", "hvac_modes", "preset_modes", "fan_modes", "swing_modes", "swing_horizontal_modes"})
       assert(coordinator.transport().has(card.entity, attribute));
-    for (const char *attribute : {"preset_mode", "fan_mode", "swing_mode"})
+    for (const char *attribute : {"preset_mode", "fan_mode", "swing_mode", "swing_horizontal_mode"})
       assert(!coordinator.transport().has(card.entity, attribute));
   }
   assert(coordinator.subscription_count() == fixture_expected_channels);
@@ -166,12 +172,14 @@ void fixture_registers_only_needed_attributes() {
 
 void configured_values_are_registered_immediately() {
   reset();
-  auto *ctx = add_card("climate.all", "temperature|mode|preset|fan|swing");
-  assert(coordinator.subscription_count() == 18);
+  auto *ctx = add_card("climate.all", "temperature|mode|preset|fan|swing|horizontal_swing");
+  assert(coordinator.subscription_count() == 20);
   coordinator.transport().publish(ctx->entity_id, "preset_mode", "eco");
   coordinator.transport().publish(ctx->entity_id, "fan_mode", "auto");
   coordinator.transport().publish(ctx->entity_id, "swing_mode", "vertical");
-  assert(ctx->preset_mode == "eco" && ctx->fan_mode == "auto" && ctx->swing_mode == "vertical");
+  coordinator.transport().publish(ctx->entity_id, "swing_horizontal_mode", "left");
+  assert(ctx->preset_mode == "eco" && ctx->fan_mode == "auto" &&
+         ctx->swing_mode == "vertical" && ctx->swing_horizontal_mode == "left");
   assert(timers.empty());
 }
 
@@ -186,11 +194,11 @@ void fallback_delivery_reannounces_historical_channels() {
   coordinator.transport().publish(ctx->entity_id, "supported_features", "0");
   coordinator.transport().publish(ctx->entity_id, "preset_modes", "['eco', 'boost']");
   assert(ctx->preset_mode.empty());
-  assert(coordinator.subscription_count() == 15);
+  assert(coordinator.subscription_count() == 16);
   on_reannounce = [&] { coordinator.transport().publish(ctx->entity_id, "preset_mode", "eco"); };
   run_maintenance();
   assert(coordinator.subscription_channel_count() == channels);
-  assert(coordinator.subscription_count() == 16);
+  assert(coordinator.subscription_count() == 17);
   assert(reannouncements == 1 && ctx->preset_mode == "eco");
   coordinator.transport().publish(ctx->entity_id, "preset_modes", "['eco', 'boost']");
   assert(timers.empty());  // Repeated capabilities do not add duplicate callbacks.
@@ -270,7 +278,7 @@ void failed_registration_retries_without_new_capabilities() {
   coordinator.transport().api_available = true;
   // No further capability updates: retry alone must finish registration.
   run_maintenance();
-  assert(coordinator.subscription_count() == 16 && reannouncements == 1);
+  assert(coordinator.subscription_count() == 17 && reannouncements == 1);
   coordinator.transport().publish(ctx->entity_id, "fan_mode", "auto");
   assert(ctx->fan_mode == "auto");
   coordinator.transport().publish(ctx->entity_id, "fan_modes", "['auto']");
@@ -334,7 +342,7 @@ void reannouncement_can_queue_the_next_fallback() {
   };
   run_maintenance(true);
   run_maintenance();
-  assert(coordinator.subscription_count() == 17 && reannouncements == 2);
+  assert(coordinator.subscription_count() == 18 && reannouncements == 2);
 }
 
 void generation_reset_discards_stale_pending_work() {
@@ -359,7 +367,23 @@ void configured_optional_failures_are_retried() {
   assert(reannouncements == 1);
 }
 
+void optional_values_preserve_wire_case_and_whitespace() {
+  reset();
+  auto *ctx = add_card("climate.exact", "fan|preset|swing|horizontal_swing");
+  auto &transport = coordinator.transport();
+  transport.publish(ctx->entity_id, "fan_mode", "AUTO");
+  transport.publish(ctx->entity_id, "preset_mode", "  ECO: Night  ");
+  transport.publish(ctx->entity_id, "swing_mode", "Left, Right");
+  transport.publish(ctx->entity_id, "swing_horizontal_mode", "[Middle]");
+  assert(ctx->fan_mode == "AUTO");
+  assert(ctx->preset_mode == "  ECO: Night  ");
+  assert(ctx->swing_mode == "Left, Right");
+  assert(ctx->swing_horizontal_mode == "[Middle]");
+  remove_card(ctx);
+}
+
 int main() {
+  optional_values_preserve_wire_case_and_whitespace();
   fixture_registers_only_needed_attributes();
   configured_values_are_registered_immediately();
   fallback_delivery_reannounces_historical_channels();

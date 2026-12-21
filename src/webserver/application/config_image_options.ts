@@ -1,3 +1,4 @@
+import { preserveCardColorOptions } from "../model/config_primitives";
 import { state } from "../state/app_instance";
 import {
     configOptionEnabled,
@@ -5,6 +6,7 @@ import {
     setConfigOption,
     setConfigOptionValue,
 } from "../model/config_primitives";
+import { cardContractOptionName } from "../generated/card_contract";
 import type { ApplicationLayoutState } from "./application_context";
 import type { ConfigMediaOptionsFeature } from "./config_media_options";
 import {
@@ -14,6 +16,13 @@ import {
     cardContractOptionDefaultValue,
     cardContractOptionSpec,
 } from "./config_option_core";
+export const WEATHER_RADAR_OPTION = cardContractOptionName("weather_radar");
+
+// Radar uses the same saved card type and runtime as Camera.
+export function isWeatherRadarCard(button?: { type?: string; options?: string }): boolean {
+    return button?.type === "image" && configOptionEnabled(button.options, WEATHER_RADAR_OPTION);
+}
+
 export interface ConfigImageOptionsDependencies {
     readonly layout: ApplicationLayoutState;
     readonly mediaOptions: Pick<ConfigMediaOptionsFeature, "mediaEditorMode">;
@@ -54,7 +63,7 @@ export function createConfigImageOptionsFeature(dependencies: ConfigImageOptions
         var mediaCoverArtAvailable: boolean = disabled.indexOf("media_cover_art") < 0;
         if (cameraAvailable && !mediaCoverArtAvailable) {
             return "This display supports up to " + IMAGE_SLOT_CAPACITY +
-                (IMAGE_SLOT_CAPACITY === 1 ? " Camera Card" : " Camera Cards") +
+                (IMAGE_SLOT_CAPACITY === 1 ? " Camera or Radar card" : " Camera or Radar cards") +
                 " across the main page and subpages.";
         }
         if (!cameraAvailable && mediaCoverArtAvailable) {
@@ -186,7 +195,9 @@ export function createConfigImageOptionsFeature(dependencies: ConfigImageOptions
                 out = setConfigOptionValue(out, "image_modal_refresh_trigger", trigger);
             }
         }
-        return out;
+        if (configOptionEnabled(options, WEATHER_RADAR_OPTION))
+            out = setConfigOption(out, WEATHER_RADAR_OPTION, true);
+        return preserveCardColorOptions(options, out);
     }
     function setImageLabelEnabled(this: any, b?: any, enabled?: any) {
         if (!b)

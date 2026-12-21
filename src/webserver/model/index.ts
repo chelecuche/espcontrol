@@ -1,5 +1,6 @@
 export {
   BACKUP_CONFIG_VERSION,
+  BACKUP_GRAPH_VERSION,
   BACKUP_FORMAT,
   backupOrderUsedSlots,
   backupSource,
@@ -41,6 +42,7 @@ export {
   CARD_TRANSFER_MAX_BYTES,
   CARD_TRANSFER_MAX_CARDS,
   CARD_TRANSFER_VERSION,
+  CARD_TRANSFER_TREE_VERSION,
   createCardTransferCode,
   normalizeCardTransferEnvelope,
   parseCardTransferCode,
@@ -52,9 +54,14 @@ export {
   decodeConfigField,
   encodeConfigField,
   legacyButtonConfigSafe,
+  activeCardColor,
+  lighterCardColor,
+  normalizedCardColorOptions,
+  setCardColor,
   setConfigOption,
   setConfigOptionValue,
   trimConfigFields,
+  withoutCardColorOptions,
 } from "./config_primitives";
 
 export {
@@ -122,6 +129,7 @@ export {
   normalizeHour,
   normalizeHomeAssistantArtworkPort,
   normalizeHomeAssistantArtworkProtocol,
+  normalizeHomeAssistantArtworkHost,
   normalizeHomeAssistantArtworkEndpointMode,
   normalizeBrightnessMode,
   normalizeLanguage,
@@ -135,8 +143,10 @@ export {
   normalizeScheduleWakeTimeout,
   normalizeScreensaverAction,
   normalizeScreensaverCameraImageMode,
+  normalizeScreensaverCameraDimming,
   normalizeScreensaverDimmedBrightness,
   normalizeTemperatureUnit,
+  normalizeForecastOrder,
   normalizeTimeOfDay,
   scheduleModeOption,
   scheduleSensorActivationOption,

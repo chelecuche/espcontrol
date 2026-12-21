@@ -7,6 +7,7 @@
     "text_sensor"
   ],
   "options": [
+    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["off", "reading"], "defaultValue": "off", "omitDefault": true},
     {
       "name": "large_numbers",
       "label": "Large Sensor Numbers",
@@ -32,6 +33,16 @@
           "time"
         ]
       }
+    },
+    {
+      "name": "escaped_newlines",
+      "label": "Interpret Escaped Line Breaks",
+      "kind": "flag",
+      "omitDefault": true,
+      "applicability": [
+        { "source": "field", "name": "precision", "operator": "equals", "value": "text" }
+      ],
+      "supportedWhen": { "precision": ["text"] }
     },
     {
       "name": "time_unit",
@@ -81,6 +92,46 @@
           "time"
         ]
       }
+    },
+    {
+      "name": "threshold_colors",
+      "label": "Threshold colours",
+      "kind": "text",
+      "omitDefault": true,
+      "applicability": [
+        {
+          "source": "field",
+          "name": "precision",
+          "operator": "in",
+          "value": ["icon", "text", "time"],
+          "negate": true
+        },
+        {
+          "source": "field",
+          "name": "sensor",
+          "operator": "equals",
+          "value": "local",
+          "negate": true
+        }
+      ],
+      "supportedWhen": {
+        "precisionNot": ["icon", "text", "time"]
+      }
+    },
+    {
+      "name": "color_rules",
+      "label": "Conditional colours",
+      "kind": "text",
+      "omitDefault": true,
+      "applicability": [
+        {
+          "source": "field",
+          "name": "sensor",
+          "operator": "equals",
+          "value": "local",
+          "negate": true
+        }
+      ]
     },
     {
       "name": "state_labels",
@@ -216,9 +267,13 @@
     },
     "unknownOptions": "drop",
     "canonicalOptionOrder": [
+      "supporting_information",
       "large_numbers",
+      "escaped_newlines",
       "time_unit",
       "active_color",
+      "threshold_colors",
+      "color_rules",
       "state_labels",
       "state_input",
       "state_output",

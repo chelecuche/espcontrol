@@ -7,7 +7,10 @@ import argparse
 import json
 import re
 from pathlib import Path
+from shutil import copyfile
 from tempfile import TemporaryDirectory
+
+from device_profiles import DeviceProfileError, image_card_package_name, load_device_profiles
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -124,23 +127,6 @@ def package_api_open_modal_enabled(package_path: Path, root: Path) -> bool:
     return bool(package.get("apiOpenModalAction", True))
 
 
-def package_local_voice_services_enabled(package_path: Path, root: Path) -> bool:
-    manifest_path = root / "devices" / "manifest.json"
-    if not manifest_path.exists():
-        return False
-    try:
-        slug = package_path.relative_to(root / "devices").parts[0]
-    except (ValueError, IndexError):
-        return False
-    try:
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
-        return False
-    device = manifest.get("devices", {}).get(slug, {})
-    package = device.get("firmware", {}).get("package", {})
-    return bool(package.get("localVoiceServices"))
-
-
 HA_BOUNDARY_ALLOWLIST = {
     "button_grid_ha.h",
 }
@@ -163,7 +149,8 @@ ATTRIBUTE_HELPER_PATTERN = re.compile(
 )
 SUBSCRIPTION_TRACKING_PATTERN = re.compile(
     r"subscriptions_\.push_back\(\s*\{\s*callback_ref\s*,\s*scope(?:\s*,\s*owner)?"
-    r"(?:\s*,\s*channel)?(?:\s*,\s*retain_latest)?\s*\}\s*\)"
+    r"(?:\s*,\s*channel)?(?:\s*,\s*retain_latest)?"
+    r"(?:\s*,\s*false\s*,\s*retain_replay)?\s*\}\s*\)"
 )
 DEFERRED_CALLBACK_FANOUT_PATTERN = re.compile(
     r"for\s*\(\s*const\s+auto\s*&\s*callback(?:_ref)?\s*:\s*\*callback_refs\s*\)"
@@ -177,7 +164,7 @@ MEDIA_CONTROL_STATE_PATTERN = re.compile(
     re.DOTALL,
 )
 COVER_COMMAND_REQUEST_PATTERN = re.compile(
-    r"inline\s+void\s+send_cover_command_action\s*\([^)]*\)\s*\{(?P<body>.*?)\n\}",
+    r"inline\s+(?:void|bool)\s+send_cover_command_action\s*\([^)]*\)\s*\{(?P<body>.*?)\n\}",
     re.DOTALL,
 )
 YAML_SCRIPT_PATTERN_TEMPLATE = r"(?ms)^  - id: {script_id}\n(?P<body>.*?)(?=^  - id: |\Z)"
@@ -214,6 +201,20 @@ def firmware_ha_binding_errors(firmware_dir: Path, root: Path) -> list[str]:
                     rel = path.relative_to(root)
                     errors.append(f"{rel}:{line_no}: {message}")
                     break
+    return errors
+
+
+def firmware_ha_refresh_errors(text: str, rel: Path) -> list[str]:
+    helper = re.search(
+        r"inline\s+void\s+ha_reannounce_state_subscriptions\s*\(\s*\)\s*\{(?P<body>.*?)\n\}",
+        text, re.DOTALL,
+    )
+    body = helper.group("body") if helper else ""
+    errors: list[str] = []
+    if "espcontrol::ha::request_state_refresh();" not in body:
+        errors.append(f"{rel}: schedule runtime card value refresh through the paced one-shot transport")
+    if "on_subscribe_home_assistant_states_request" in body:
+        errors.append(f"{rel}: do not replay persistent HA subscription lists for value refresh")
     return errors
 
 
@@ -270,7 +271,11 @@ def firmware_ha_boundary_errors(firmware_dir: Path, root: Path) -> list[str]:
         or 'heap_probe_.available("Home Assistant state request"' not in coordinator_text
     ):
         errors.append(f"{rel}: guard retained Home Assistant reads under low internal heap")
-    if "transport_.request(" not in coordinator_text or "request_fresh(" not in coordinator_text:
+    if (
+        "request_transport(transport_, entity_id, attribute, 0)" not in coordinator_text
+        or "return transport.request(entity, attribute);" not in coordinator_text
+        or "request_fresh(" not in coordinator_text
+    ):
         errors.append(f"{rel}: route fresh Home Assistant reads through the bounded coordinator helper")
     if accumulating_ha_read_call(read_boundary_text):
         errors.append(f"{rel}: fresh metadata reads must reuse subscriptions, not append native callbacks or borrow temporary strings")
@@ -298,15 +303,10 @@ def firmware_ha_boundary_errors(firmware_dir: Path, root: Path) -> list[str]:
         or "transport_.subscribe(" not in coordinator_text
     ):
         errors.append(f"{rel}: reuse one Home Assistant transport subscription across grid rebuilds")
-    if (
-        "inline void ha_reannounce_state_subscriptions()" not in text
-        or "client->get_name()" not in text
-        or "client->on_subscribe_home_assistant_states_request();" not in text
-    ):
-        errors.append(f"{rel}: re-announce runtime card subscriptions to the connected Home Assistant client")
+    errors.extend(firmware_ha_refresh_errors(text, rel))
     if (
         "ha_log_subscription_diagnostics" not in text
-        or "get_state_subs().size()" not in text
+        or "upstream_subscription_count()" not in text
         or "pending_read_count()" not in text
         or "subscription_channel_count()" not in text
         or "retained_channel_count()" not in text
@@ -366,14 +366,18 @@ def firmware_action_card_availability_errors(firmware_dir: Path, root: Path) -> 
             "subscribe_action_card_display_state",
             "case Driver::PUSH:",
             '"Push %d"',
-            'ha_action_add_data(request, "slot", slot_buffer)',
-            '"esphome.push_button_pressed"',
+            'ha_send_trigger_card(label, config.entity, slot_number)',
         )
         for needle in required:
             if needle not in driver_text:
                 errors.append(
                     f"{driver_rel}: preserve shared Action state and Trigger event behavior ({needle})"
                 )
+        event_path = firmware_dir / "trigger_card_event.h"
+        event_text = event_path.read_text(encoding="utf-8") if event_path.exists() else ""
+        for needle in ('"esphome.push_button_pressed"', 'request, "slot"', 'request, "label"', 'request, "card_id"'):
+            if needle not in event_text:
+                errors.append(f"{event_path.relative_to(root)}: missing Trigger event field {needle}")
         if "register_ha_control_availability" in driver_text:
             errors.append(
                 f"{driver_rel}: keep stateless Action and Trigger cards tappable while Home Assistant availability is pending"
@@ -1616,8 +1620,9 @@ def firmware_media_power_binding_errors(firmware_dir: Path, root: Path) -> list[
         'std::string("supported_features")',
         "media_playback_subscribe_volume(state)",
         "media_control_send_power_action",
-        'send_media_player_action(ctx->entity_id, "media_player.turn_on")',
-        'send_media_player_action(ctx->entity_id, "media_player.turn_off")',
+        "ctx && !ctx->power_entity.empty()",
+        'send_media_player_action(ctx->power_entity, "homeassistant.turn_on")',
+        'send_media_player_action(ctx->power_entity, "homeassistant.turn_off")',
     )
     capability_required = (
         "SUPPORT_TURN_ON = 128",
@@ -1630,7 +1635,7 @@ def firmware_media_power_binding_errors(firmware_dir: Path, root: Path) -> list[
         needle not in capability_text for needle in capability_required
     ):
         errors.append(
-            "components/espcontrol: keep media Power gated by supported_features and dispatch explicit turn_on/turn_off actions"
+            "components/espcontrol: keep media Power gated by its optional entity and dispatch explicit turn_on/turn_off actions"
         )
 
     match = MEDIA_CONTROL_STATE_PATTERN.search(media_text)
@@ -1949,7 +1954,7 @@ def firmware_cover_art_low_heap_progress_errors(
         "#ifdef ESPCONTROL_LOW_HEAP_COVER_ART" not in refresh_body
         or "media_playback_prepare_cover_art_progress" not in refresh_body
         or "media_playback_state_snapshot" not in refresh_body
-        or "lv_obj_clear_flag(id(cover_art_progress_bar), LV_OBJ_FLAG_HIDDEN)" not in refresh_body
+        or "espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_progress_bar), false)" not in refresh_body
     ):
         errors.append(f"{rel}: let S3 cover art initialise and consume shared progress")
 
@@ -2033,8 +2038,8 @@ def firmware_cover_art_progress_visibility_errors(path: Path, root: Path) -> lis
         token not in sync_body
         for token in (
             "espcontrol::cover_art::progress_available(id(cover_art_media_duration))",
-            "lv_obj_add_flag(id(cover_art_time_label), LV_OBJ_FLAG_HIDDEN)",
-            "lv_obj_add_flag(id(cover_art_progress_bar), LV_OBJ_FLAG_HIDDEN)",
+            "espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_time_label), true)",
+            "espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_progress_bar), true)",
         )
     ):
         errors.append(f"{rel}: hide cover art playback time when duration is unavailable")
@@ -2046,10 +2051,10 @@ def firmware_cover_art_progress_visibility_errors(path: Path, root: Path) -> lis
             "espcontrol::cover_art::progress_available(duration)",
             "lv_bar_set_value(id(cover_art_progress_bar), 0, LV_ANIM_OFF)",
             'lv_label_set_text(id(cover_art_time_label), "0:00  /  0:00")',
-            "lv_obj_add_flag(id(cover_art_time_label), LV_OBJ_FLAG_HIDDEN)",
-            "lv_obj_add_flag(id(cover_art_progress_bar), LV_OBJ_FLAG_HIDDEN)",
-            "lv_obj_clear_flag(id(cover_art_time_label), LV_OBJ_FLAG_HIDDEN)",
-            "lv_obj_clear_flag(id(cover_art_progress_bar), LV_OBJ_FLAG_HIDDEN)",
+            "espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_time_label), true)",
+            "espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_progress_bar), true)",
+            "espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_time_label), false)",
+            "espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_progress_bar), false)",
         )
     ):
         errors.append(f"{rel}: hide and reset unavailable cover art progress")
@@ -2484,14 +2489,32 @@ def firmware_camera_refresh_action_errors(root: Path) -> list[str]:
             "common/device/image_cards_2.yaml: keep the unsupported S3 camera refresh action disabled"
         )
 
+    try:
+        profiles = load_device_profiles(root / "devices" / "manifest.json")
+    except DeviceProfileError as exc:
+        errors.append(f"devices/manifest.json: {exc}")
+        return errors
+
     for package_path in sorted((root / "devices").glob("*/packages.yaml")):
         slug = package_path.parent.name
+        profile = profiles.get(slug)
+        if profile is None:
+            errors.append(f"{package_path.relative_to(root)}: declare {slug} in devices/manifest.json")
+            continue
+
+        capacity = profile["capabilities"]["imageSlots"]
+        expected = image_card_package_name(capacity)
         package_text = package_path.read_text(encoding="utf-8")
-        expected = "image_cards_2.yaml" if slug == "guition-esp32-s3-4848s040" else "image_cards_6.yaml"
-        if expected not in package_text:
+        include = re.search(r"(?m)^[ \t]*image_cards:[ \t]*(.*)$", package_text)
+        if expected is None:
+            if include:
+                errors.append(
+                    f"{package_path.relative_to(root)}: omit image_cards for capabilities.imageSlots=0"
+                )
+        elif not include or include[1].split() != ["!include", f"../../common/device/{expected}"]:
             errors.append(
-                f"{package_path.relative_to(root)}: include {expected} so camera refresh action support "
-                "matches the display profile"
+                f"{package_path.relative_to(root)}: include {expected} "
+                f"for capabilities.imageSlots={capacity}"
             )
     return errors
 
@@ -2543,7 +2566,7 @@ def firmware_screensaver_wake_guard_errors(
                 "script.stop: display_mode_effect_setup_dimmed",
                 "script.stop: display_mode_effect_off",
                 "script.stop: display_mode_effect_cover_art",
-                "lv_obj_has_flag(id(clock_screensaver), LV_OBJ_FLAG_HIDDEN)",
+                "espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(id(clock_screensaver))",
             )
             if any(token not in body for token in interrupted_transition_tokens):
                 errors.append(
@@ -2838,7 +2861,10 @@ def firmware_clock_bar_pending_wake_errors(display_path: Path, root: Path) -> li
     body = yaml_script_body(text, "clock_bar_apply")
     if body is None:
         return [f"{rel}: missing clock_bar_apply script"]
-    if "id(espcontrol_app).display().target_mode()" not in body:
+    reads_pending_target = "id(espcontrol_app).display().target_mode()" in body or (
+        "const auto &display = id(espcontrol_app).display();" in body and "display.target_mode()" in body
+    )
+    if not reads_pending_target:
         return [f"{rel}: resolve clock bar visibility from the pending display target"]
     return []
 
@@ -2867,6 +2893,83 @@ def firmware_clock_bar_navigation_errors(
             errors.append(
                 f"{rel}: guard late home-page navigation behind the active display mode"
             )
+    return errors
+
+
+def firmware_display_active_finalization_errors(
+    backlight_path: Path,
+    schedule_path: Path,
+    connectivity_paths: tuple[Path, ...],
+    root: Path,
+) -> list[str]:
+    errors: list[str] = []
+
+    backlight_rel = backlight_path.relative_to(root)
+    backlight_text = backlight_path.read_text(encoding="utf-8")
+    finalize_body = yaml_script_body(backlight_text, "display_active_finalize")
+    if finalize_body is None:
+        errors.append(f"{backlight_rel}: missing shared active-display finalizer")
+    else:
+        ordered_tokens = (
+            "delay: 50ms",
+            "espcontrol::DisplayMode::ACTIVE",
+            "lv_scr_act() == id(main_page)->obj",
+            "script.execute: clock_bar_apply",
+            "script.wait: clock_bar_apply",
+            "script.execute: backlight_apply_brightness",
+            "script.wait: backlight_apply_brightness",
+            "script.execute: screensaver_idle_check",
+            "script.execute: home_screen_idle_check",
+        )
+        indexes = [finalize_body.find(token) for token in ordered_tokens]
+        if any(index == -1 for index in indexes) or indexes != sorted(indexes):
+            errors.append(
+                f"{backlight_rel}: finalize active display after page settle with clock bar, "
+                "configured brightness, and idle timers"
+            )
+
+    schedule_rel = schedule_path.relative_to(root)
+    schedule_text = schedule_path.read_text(encoding="utf-8")
+    wake_body = yaml_script_body(schedule_text, "screen_schedule_wake")
+    if wake_body is None:
+        errors.append(f"{schedule_rel}: missing screen_schedule_wake script")
+    else:
+        reconcile_index = wake_body.find("script.execute: display_mode_reconcile")
+        transition_index = wake_body.find("script.wait: display_mode_apply_transition")
+        finalize_index = wake_body.find("script.execute: display_active_finalize")
+        if not (0 <= reconcile_index < transition_index < finalize_index):
+            errors.append(
+                f"{schedule_rel}: wait for scheduled wake transition before finalizing the active display"
+            )
+        if "espcontrol::DisplayRequestSource::MANUAL_SLEEP" in wake_body:
+            errors.append(
+                f"{schedule_rel}: preserve manual sleep across automatic scheduled wake"
+            )
+
+    transition_body = yaml_script_body(backlight_text, "display_mode_apply_transition") or ""
+    completion_index = transition_body.find("complete_transition(")
+    finalize_index = transition_body.find("script.execute: display_active_finalize")
+    if not (0 <= completion_index < finalize_index):
+        errors.append(
+            f"{backlight_rel}: finalize every completed active transition in the shared adapter"
+        )
+
+    for connectivity_path in connectivity_paths:
+        if not connectivity_path.exists():
+            continue
+        connectivity_rel = connectivity_path.relative_to(root)
+        navigation_body = yaml_script_body(
+            connectivity_path.read_text(encoding="utf-8"), "navigate_after_api"
+        )
+        if navigation_body is None:
+            continue
+        page_index = navigation_body.find("lvgl.page.show: main_page")
+        finalize_index = navigation_body.find("script.execute: display_active_finalize")
+        if not (0 <= page_index < finalize_index):
+            errors.append(
+                f"{connectivity_rel}: finalize brightness, clock bar, and idle timers after main-page navigation"
+            )
+
     return errors
 
 
@@ -2919,7 +3022,7 @@ def firmware_clock_screensaver_overlay_errors(backlight_path: Path, root: Path) 
         errors.append(f"{rel}: missing show_clock_view script")
     elif (
         "hide_clock_bar_top_layer_widgets(" not in show_body
-        or "lv_obj_clear_flag(id(clock_screensaver), LV_OBJ_FLAG_HIDDEN);" not in show_body
+        or "espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(clock_screensaver), false);" not in show_body
         or "lv_obj_move_foreground(id(clock_screensaver));" not in show_body
     ):
         errors.append(f"{rel}: raise the clock screensaver above existing top-layer UI")
@@ -2935,7 +3038,7 @@ def firmware_clock_screensaver_overlay_errors(backlight_path: Path, root: Path) 
         )
         if any(token not in keep_on_top_body for token in required_keep_on_top_tokens):
             errors.append(f"{rel}: keep hiding clock-bar widgets and re-raising the active clock screensaver above overlays")
-        if "lv_obj_clear_flag(id(clock_screensaver), LV_OBJ_FLAG_HIDDEN)" in keep_on_top_body:
+        if "espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(clock_screensaver), false)" in keep_on_top_body:
             errors.append(
                 f"{rel}: do not un-hide the clock screensaver in keep-on-top; "
                 "show_clock_view owns widget visibility to avoid premature display during the fade"
@@ -3411,11 +3514,8 @@ def firmware_climate_step_errors(firmware_dir: Path, root: Path) -> list[str]:
     else:
         body = helper.group("body")
         if (
-            "CLIMATE_DEFAULT_STEP_TENTHS" not in body
-            or "CLIMATE_WHOLE_NUMBER_STEP_TENTHS" not in body
-            or "ctx->configured_step_tenths" not in body
+            "return CLIMATE_WHOLE_NUMBER_STEP_TENTHS" not in body
             or "return ctx->configured_step_tenths" not in body
-            or "ctx->step_tenths > minimum" in body
         ):
             errors.append(f"{rel}: use the configured climate temperature step")
     if "int step = climate_effective_step_tenths(ctx);" not in text:
@@ -3424,9 +3524,9 @@ def firmware_climate_step_errors(firmware_dir: Path, root: Path) -> list[str]:
         errors.append(f"{rel}: round whole-number climate targets to whole-degree boundaries")
     if 'cfg_option_value(p.options, "temperature_step")' not in text:
         errors.append(f"{rel}: use the configured climate temperature step")
-    if "climate_selected_target(ui.active) - ui.active->step_tenths" in text:
+    if "climate_selected_target(ui.active) - ui.active->reported_step_tenths" in text:
         errors.append(f"{rel}: use the display-appropriate minimum step for the climate minus button")
-    if "climate_selected_target(ui.active) + ui.active->step_tenths" in text:
+    if "climate_selected_target(ui.active) + ui.active->reported_step_tenths" in text:
         errors.append(f"{rel}: use the display-appropriate minimum step for the climate plus button")
     return errors
 
@@ -3512,7 +3612,7 @@ def firmware_open_modal_api_errors(root: Path, package_paths: tuple[Path, ...]) 
     script_positions = [modal_script.find(value) for value in script_required]
     if (modal_script_start < 0 or -1 in api_positions or api_positions != sorted(api_positions)
             or -1 in script_positions or script_positions != sorted(script_positions)
-            or modal_script.count("grid_phase2_complete()") < 2):
+            or modal_script.count("espcontrol_navigation_ready()") < 2):
         errors.append("common/device/api_open_modal.yaml: validate, wake, revalidate, open, then reset idle timers")
     for path in package_paths:
         has_modal = package_api_open_modal_enabled(path, root)
@@ -3554,16 +3654,12 @@ def firmware_navigation_target_errors(
         errors.append(f"{navigation_rel}: register general home-screen navigation targets")
     if "navigation_find_label_target" not in navigation_text or "navigation_home_targets()" not in navigation_text:
         errors.append(f"{navigation_rel}: resolve navigate labels against home-screen cards")
-    if "navigation_has_home_label_target" not in navigation_text:
-        errors.append(f"{navigation_rel}: let configured card labels take priority over voice aliases")
     if "entry.display_order < best->display_order" not in navigation_text:
         errors.append(f"{navigation_rel}: choose the first displayed card when labels are duplicated")
     if "navigation_find_slot_target" not in navigation_text or "entry.slot == slot" not in navigation_text:
         errors.append(f"{navigation_rel}: resolve slot:n against home-screen card slots")
     if "navigation_return_home(main_page_obj)" not in navigation_text or "handle_button_click(target->config, target->slot, target->button)" not in navigation_text:
         errors.append(f"{navigation_rel}: activate navigated home-screen cards through the normal tap handler")
-    if "navigation_is_voice_target" not in navigation_text or '"device_volume"' not in navigation_text:
-        errors.append(f"{navigation_rel}: reserve voice volume navigation aliases")
     if "normalized == \"home\" || normalized == \"main\"" not in navigation_text:
         errors.append(f"{navigation_rel}: preserve home/main navigation targets")
 
@@ -3590,38 +3686,15 @@ def firmware_navigation_target_errors(
             errors.append(f"{navigation_driver_rel}: preserve subpage navigation registration")
 
     if not api_navigate_path.exists():
-        errors.append("common/device/api_navigate.yaml: route voice aliases through the navigate action")
+        errors.append("common/device/api_navigate.yaml: route navigation targets through the navigate action")
     else:
         api_rel = api_navigate_path.relative_to(root)
         api_text = api_navigate_path.read_text(encoding="utf-8")
         shared_actions_path = root / "common/device/api_remote_actions.yaml"
         if shared_actions_path.exists():
             api_text += "\n" + shared_actions_path.read_text(encoding="utf-8")
-        if "navigation_is_voice_target(target)" not in api_text or "${navigate_voice_target_code}" not in api_text:
-            errors.append(f"{api_rel}: route reserved voice targets through the device-specific voice hook")
-        if "!navigation_has_home_label_target(target)" not in api_text:
-            errors.append(f"{api_rel}: resolve configured card labels before reserved voice aliases")
         if "espcontrol_navigate(target, id(main_page)->obj);" not in api_text:
-            errors.append(f"{api_rel}: keep normal navigate targets routed through espcontrol_navigate")
-
-    voice_package_found = False
-    for package_path in package_paths:
-        if not package_path.exists():
-            continue
-        package_rel = package_path.relative_to(root)
-        package_text = package_path.read_text(encoding="utf-8")
-        if "navigate_voice_target_code" not in package_text:
-            errors.append(f"{package_rel}: define a voice-target navigate hook")
-        if package_local_voice_services_enabled(package_path, root):
-            voice_package_found = True
-            if "id(open_device_volume_control).execute();" not in package_text:
-                errors.append(f"{package_rel}: open the local voice volume modal for voice navigation aliases")
-            if "id(voice_services_enabled).state" not in package_text:
-                errors.append(f"{package_rel}: only open the voice volume modal when Voice Services are enabled")
-        elif "open_device_volume_control" in package_text:
-            errors.append(f"{package_rel}: keep the voice volume modal hook limited to local voice service packages")
-    if not voice_package_found:
-        errors.append("devices/manifest.json: define a voice volume navigate hook for a local voice service package")
+            errors.append(f"{api_rel}: route navigation targets through espcontrol_navigate")
     return errors
 
 
@@ -3725,8 +3798,8 @@ def firmware_c6_update_status_errors(path: Path, root: Path) -> list[str]:
         automatic_body = automatic_script.group("body")
         required_steps = (
             r"update\.check:\s*\n\s*id:\s*esp32_c6_update",
-            r"wait_until:\s*\n\s*condition:\s*\n\s*update\.is_available:\s*esp32_c6_update"
-            r"\s*\n\s*timeout:\s*30s",
+            r"wait_until:\s*\n\s*condition:\s*\n\s*lambda: 'return !id\(esp32_c6_update\)\.checking\(\);'",
+            r"lambda: 'return id\(esp32_c6_update\)\.last_check_succeeded\(\);'",
             r"switch\.is_on:\s*c6_auto_update_switch",
             r"update\.is_available:\s*esp32_c6_update",
             r"update\.perform:\s*\n\s*id:\s*esp32_c6_update",
@@ -3735,10 +3808,8 @@ def firmware_c6_update_status_errors(path: Path, root: Path) -> list[str]:
             errors.append(
                 f"{rel}: check C6 firmware before conditionally installing an available update"
             )
-    if "on_update_available:" in text:
-        errors.append(f"{rel}: do not rely on ESPHome's unfired C6 update-available trigger")
-    if "update_interval: never" not in text:
-        errors.append(f"{rel}: let EspControl own C6 update scheduling")
+    if "platform: c6_update" not in text or "update_interval:" in text.split("switch:", 1)[0]:
+        errors.append(f"{rel}: check the C6 firmware in the background on EspControl's schedule")
     if not re.search(
         r"(?ms)on_turn_on:.*?script\.execute:\s*c6_check_and_install_update", text
     ):
@@ -3904,6 +3975,11 @@ def run_scan() -> int:
     )
     errors.extend(firmware_clock_bar_pending_wake_errors(DISPLAY_CONFIG_PATH, ROOT))
     errors.extend(firmware_clock_bar_navigation_errors(CONNECTIVITY_PATHS, ROOT))
+    errors.extend(
+        firmware_display_active_finalization_errors(
+            BACKLIGHT_PATH, BACKLIGHT_SCHEDULE_PATH, CONNECTIVITY_PATHS, ROOT
+        )
+    )
     errors.extend(firmware_clock_screensaver_overlay_errors(BACKLIGHT_PATH, ROOT))
     errors.extend(firmware_screen_schedule_screensaver_overlay_errors(COVER_ART_PATH, ROOT))
     errors.extend(firmware_screen_schedule_screensaver_override_errors(BACKLIGHT_PATH, ROOT))
@@ -4373,9 +4449,10 @@ def valid_media_power_binding_text() -> tuple[str, str]:
         "#endif\n"
         "}\n\n"
         "inline bool media_seek_pending_active() { return false; }\n"
+        "inline bool media_control_power_supported() { return ctx && !ctx->power_entity.empty(); }\n"
         "inline void media_control_send_power_action(MediaControlCtx *ctx) {\n"
-        "  send_media_player_action(ctx->entity_id, \"media_player.turn_on\");\n"
-        "  send_media_player_action(ctx->entity_id, \"media_player.turn_off\");\n"
+        "  send_media_player_action(ctx->power_entity, \"homeassistant.turn_on\");\n"
+        "  send_media_player_action(ctx->power_entity, \"homeassistant.turn_off\");\n"
         "}\n"
     )
     capability_text = (
@@ -4674,6 +4751,32 @@ def expect_clock_bar_navigation_errors(
             assert not errors, f"{name}: expected no errors, got {errors!r}"
 
 
+def expect_display_active_finalization_errors(
+    name: str,
+    backlight_text: str,
+    schedule_text: str,
+    connectivity_text: str,
+    expected: tuple[str, ...],
+) -> None:
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        addon_dir = root / "common" / "addon"
+        addon_dir.mkdir(parents=True)
+        backlight_path = addon_dir / "backlight.yaml"
+        schedule_path = addon_dir / "backlight_schedule.yaml"
+        connectivity_path = addon_dir / "connectivity.yaml"
+        backlight_path.write_text(backlight_text, encoding="utf-8")
+        schedule_path.write_text(schedule_text, encoding="utf-8")
+        connectivity_path.write_text(connectivity_text, encoding="utf-8")
+        errors = firmware_display_active_finalization_errors(
+            backlight_path, schedule_path, (connectivity_path,), root
+        )
+        for item in expected:
+            assert any(item in error for error in errors), f"{name}: missing {item!r} in {errors!r}"
+        if not expected:
+            assert not errors, f"{name}: expected no errors, got {errors!r}"
+
+
 def expect_clock_screensaver_overlay_errors(name: str, text: str, expected: tuple[str, ...]) -> None:
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
@@ -4862,6 +4965,7 @@ def expect_wifi_setup_display_text_errors(
         errors = firmware_wifi_setup_display_text_errors(
             loading_path, wifi_setup_path, connectivity_path, root
         )
+        errors = [error.replace("\\", "/") for error in errors]
         for item in expected:
             assert any(item in error for error in errors), f"{name}: missing {item!r} in {errors!r}"
         if not expected:
@@ -4898,7 +5002,94 @@ def expect_camera_screensaver_retained_token_errors(
             assert not errors, f"{name}: expected no errors, got {errors!r}"
 
 
+def test_camera_refresh_image_card_packages() -> None:
+    from device_profiles import load_catalog_data, slot_device
+    from generate_device_slots import package_file_text
+
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        firmware_dir = root / "components" / "espcontrol"
+        firmware_dir.mkdir(parents=True)
+        copyfile(FIRMWARE_DIR / "button_grid_image.h", firmware_dir / "button_grid_image.h")
+        common_device = root / "common" / "device"
+        common_device.mkdir(parents=True)
+        for package in ("image_cards_6.yaml", "image_cards_2.yaml"):
+            copyfile(ROOT / "common" / "device" / package, common_device / package)
+
+        four_slot_p4 = "esp32-p4-86"
+        four_slot_s3 = "guition-esp32-s3-4848s040"
+        zero_slot = "guition-esp32-p4-jc4880p443"
+        manifest = load_catalog_data()
+        capacities = {four_slot_p4: 4, four_slot_s3: 4, zero_slot: 0}
+        for slug, capacity in capacities.items():
+            manifest["devices"][slug]["capabilities"]["imageSlots"] = capacity
+        manifest_path = root / "devices" / "manifest.json"
+        manifest_path.parent.mkdir()
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+        for slug, profile in load_device_profiles(manifest_path).items():
+            package_path = manifest_path.parent / slug / "packages.yaml"
+            package_path.parent.mkdir()
+            package_text = package_file_text(slot_device(profile))
+            package_path.write_text(package_text, encoding="utf-8")
+            if capacities.get(slug) == 4:
+                assert "!include ../../common/device/image_cards.yaml" in package_text, (
+                    f"{slug}: the generator must use the unsuffixed four-slot package"
+                )
+
+        errors = firmware_camera_refresh_action_errors(root)
+        assert not errors, f"generated packages must pass validation, got {errors!r}"
+
+        package_path = manifest_path.parent / four_slot_s3 / "packages.yaml"
+        package_path.write_text(
+            "  image_cards: !include ../../common/device/image_cards_2.yaml\n",
+            encoding="utf-8",
+        )
+        package_path = manifest_path.parent / zero_slot / "packages.yaml"
+        package_path.write_text(
+            "  image_cards: !include ../../common/device/image_cards_1.yaml\n",
+            encoding="utf-8",
+        )
+        errors = firmware_camera_refresh_action_errors(root)
+        assert errors == [
+            f"devices/{zero_slot}/packages.yaml: omit image_cards for capabilities.imageSlots=0",
+            f"devices/{four_slot_s3}/packages.yaml: include image_cards.yaml "
+            "for capabilities.imageSlots=4",
+        ], f"expected capacity mismatches, got {errors!r}"
+
+
 def run_self_test() -> int:
+    test_camera_refresh_image_card_packages()
+    refresh_rel = Path("components/espcontrol/button_grid_ha.h")
+    valid_refresh = (
+        "inline void ha_reannounce_state_subscriptions() {\n"
+        "  espcontrol::ha::request_state_refresh();\n"
+        "}\n"
+    )
+    assert not firmware_ha_refresh_errors(valid_refresh, refresh_rel)
+    # A valid token elsewhere must not conceal a missing or incorrect helper.
+    assert firmware_ha_refresh_errors("// espcontrol::ha::request_state_refresh();\n", refresh_rel)
+    assert firmware_ha_refresh_errors(valid_refresh.replace("espcontrol::ha::request_state_refresh();", ""), refresh_rel)
+    old_refresh = valid_refresh.replace(
+        "espcontrol::ha::request_state_refresh();",
+        "client->on_subscribe_home_assistant_states_request();",
+    )
+    assert any("do not replay persistent" in error for error in firmware_ha_refresh_errors(old_refresh, refresh_rel))
+    # Keeping the new call alongside live enumeration must also fail.
+    mixed_refresh = valid_refresh.replace(
+        "espcontrol::ha::request_state_refresh();",
+        "espcontrol::ha::request_state_refresh();\n  client->on_subscribe_home_assistant_states_request();",
+    )
+    assert any("do not replay persistent" in error for error in firmware_ha_refresh_errors(mixed_refresh, refresh_rel))
+    assert SUBSCRIPTION_TRACKING_PATTERN.search(
+        "subscriptions_.push_back({callback_ref, scope, owner, channel, retain_latest});"
+    )
+    assert SUBSCRIPTION_TRACKING_PATTERN.search(
+        "subscriptions_.push_back({callback_ref, scope, owner, channel, retain_latest, false, retain_replay});"
+    )
+    assert not SUBSCRIPTION_TRACKING_PATTERN.search(
+        "subscriptions_.push_back({scope, owner, channel, retain_latest, false, retain_replay});"
+    )
     for call in (
         "api->get_home_assistant_state(entity, callback);",
         "api.get_home_assistant_state(entity, callback);",
@@ -5509,7 +5700,7 @@ def run_self_test() -> int:
     expect_media_card_availability_errors(
         "media progress remains guarded",
         "inline void media_control_refresh_progress(MediaControlCtx *ctx) {\n"
-        "  media_control_apply_availability(ui.progress_slider, ui.progress_slider, has_duration);\n"
+        "  media_control_apply_availability(ui.progress_slider.track, ui.progress_slider.track, has_duration);\n"
         "}\n",
         (),
     )
@@ -5855,6 +6046,30 @@ def run_self_test() -> int:
         "}\n",
         "api:\n  on_client_connected:\n    - lambda: refresh_weather_forecast_cards();\n",
         ("cancel pending cover stop callbacks when the HA API disconnects",),
+    )
+    expect_cover_request_errors(
+        "acceptance-returning cover helper keeps cleanup coverage",
+        "inline void cover_stop_track_pending() {}\n"
+        "inline void cover_stop_clear_pending() {}\n"
+        "inline void cover_stop_cancel_pending_request() {}\n"
+        "inline bool send_cover_command_action() {\n"
+        "  bool cover_stop_tracked = true;\n"
+        "  ha_cancel_action_response_callback(req.call_id, \"send failed\");\n"
+        "  return sent;\n"
+        "}\n",
+        "api:\n  on_client_disconnected:\n    - lambda: cover_stop_cancel_pending_request();\n",
+        (),
+    )
+    expect_cover_request_errors(
+        "acceptance-returning cover helper still requires send-failure cleanup",
+        "inline void cover_stop_track_pending() {}\n"
+        "inline void cover_stop_clear_pending() {}\n"
+        "inline void cover_stop_cancel_pending_request() {}\n"
+        "inline bool send_cover_command_action() {\n"
+        "  return ha_action_send(req);\n"
+        "}\n",
+        "api:\n  on_client_disconnected:\n    - lambda: cover_stop_cancel_pending_request();\n",
+        ("cancel cover stop callbacks when sends fail",),
     )
     expect_cover_art_external_input_errors(
         "missing cover art source handling",
@@ -6672,7 +6887,7 @@ def run_self_test() -> int:
         "          #ifdef ESPCONTROL_LOW_HEAP_COVER_ART\n"
         "          media_playback_prepare_cover_art_progress(id(cover_art_media_player_entity).state, id(cover_art_media_playing));\n"
         "          media_playback_state_snapshot(id(cover_art_media_player_entity).state, playing, duration, position);\n"
-        "          lv_obj_clear_flag(id(cover_art_progress_bar), LV_OBJ_FLAG_HIDDEN);\n"
+        "          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_progress_bar), false);\n"
         "          #endif\n"
         "          media_playback_prepare_cover_art_progress(id(cover_art_media_player_entity).state, id(cover_art_media_playing));\n"
         "          return media_playback_state_has_progress(id(cover_art_media_player_entity).state);\n"
@@ -6743,18 +6958,18 @@ def run_self_test() -> int:
         "    then:\n"
         "      - lambda: |-\n"
         "          bool available = espcontrol::cover_art::progress_available(id(cover_art_media_duration));\n"
-        "          lv_obj_add_flag(id(cover_art_time_label), LV_OBJ_FLAG_HIDDEN);\n"
-        "          lv_obj_add_flag(id(cover_art_progress_bar), LV_OBJ_FLAG_HIDDEN);\n"
+        "          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_time_label), true);\n"
+        "          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_progress_bar), true);\n"
         "  - id: cover_art_refresh_progress\n"
         "    then:\n"
         "      - lambda: |-\n"
         "          bool available = espcontrol::cover_art::progress_available(duration);\n"
         "          lv_bar_set_value(id(cover_art_progress_bar), 0, LV_ANIM_OFF);\n"
         "          lv_label_set_text(id(cover_art_time_label), \"0:00  /  0:00\");\n"
-        "          lv_obj_add_flag(id(cover_art_time_label), LV_OBJ_FLAG_HIDDEN);\n"
-        "          lv_obj_add_flag(id(cover_art_progress_bar), LV_OBJ_FLAG_HIDDEN);\n"
-        "          lv_obj_clear_flag(id(cover_art_time_label), LV_OBJ_FLAG_HIDDEN);\n"
-        "          lv_obj_clear_flag(id(cover_art_progress_bar), LV_OBJ_FLAG_HIDDEN);\n"
+        "          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_time_label), true);\n"
+        "          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_progress_bar), true);\n"
+        "          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_time_label), false);\n"
+        "          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_progress_bar), false);\n"
         "  - id: cover_art_show_black_screen\n"
         "    then:\n"
         "      - lambda: |-\n"
@@ -7292,7 +7507,7 @@ def run_self_test() -> int:
         "    then:\n"
         "      - lambda: |-\n"
         "          auto &controller = id(espcontrol_app).display();\n"
-        "          bool clock_visible = !lv_obj_has_flag(id(clock_screensaver), LV_OBJ_FLAG_HIDDEN);\n"
+        "          bool clock_visible = !espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(id(clock_screensaver));\n"
         "          if (controller.has_transition_in_progress()) controller.cancel_transition();\n"
         "          controller.require_presentation_cleanup();\n"
         "          id(screensaver_wake_restore_pending) =\n"
@@ -7407,6 +7622,111 @@ def run_self_test() -> int:
         "",
         ("clear the shared wake guard after a stuck touch timeout",),
     )
+    valid_active_finalizer = (
+        "script:\n"
+        "  - id: display_mode_apply_transition\n"
+        "    then:\n"
+        "      - lambda: 'controller.complete_transition();'\n"
+        "      - script.execute: display_active_finalize\n"
+        "  - id: display_active_finalize\n"
+        "    then:\n"
+        "      - delay: 50ms\n"
+        "      - if:\n"
+        "          condition:\n"
+        "            lambda: 'return id(espcontrol_app).display().target_mode_is(espcontrol::DisplayMode::ACTIVE);'\n"
+        "          then:\n"
+        "            - if:\n"
+        "                condition:\n"
+        "                  lambda: 'return lv_scr_act() == id(main_page)->obj;'\n"
+        "                then:\n"
+        "                  - script.execute: clock_bar_apply\n"
+        "                  - script.wait: clock_bar_apply\n"
+        "                  - script.execute: backlight_apply_brightness\n"
+        "                  - script.wait: backlight_apply_brightness\n"
+        "            - script.execute: screensaver_idle_check\n"
+        "            - script.execute: home_screen_idle_check\n"
+    )
+    valid_schedule_wake = (
+        "script:\n"
+        "  - id: screen_schedule_wake\n"
+        "    then:\n"
+        "      - script.execute: display_mode_reconcile\n"
+        "      - script.wait: display_mode_apply_transition\n"
+        "      - script.execute: display_active_finalize\n"
+    )
+    valid_active_navigation = (
+        "script:\n"
+        "  - id: navigate_after_api\n"
+        "    then:\n"
+        "      - lvgl.page.show: main_page\n"
+        "      - script.execute: display_active_finalize\n"
+    )
+    expect_display_active_finalization_errors(
+        "active display finalization remains complete",
+        valid_active_finalizer,
+        valid_schedule_wake,
+        valid_active_navigation,
+        (),
+    )
+    expect_display_active_finalization_errors(
+        "active-state check precedes the page-specific guard",
+        valid_active_finalizer.replace(
+            "return id(espcontrol_app).display().target_mode_is(espcontrol::DisplayMode::ACTIVE);",
+            "return lv_scr_act() == id(main_page)->obj && "
+            "id(espcontrol_app).display().target_mode_is(espcontrol::DisplayMode::ACTIVE);",
+        ),
+        valid_schedule_wake,
+        valid_active_navigation,
+        ("finalize active display",),
+    )
+    expect_display_active_finalization_errors(
+        "scheduled wake waits for its display transition",
+        valid_active_finalizer,
+        valid_schedule_wake.replace(
+            "      - script.wait: display_mode_apply_transition\n", "", 1
+        ),
+        valid_active_navigation,
+        ("wait for scheduled wake transition",),
+    )
+    expect_display_active_finalization_errors(
+        "automatic scheduled wake preserves manual sleep",
+        valid_active_finalizer,
+        valid_schedule_wake.replace(
+            "    then:\n",
+            "    then:\n"
+            "      - lambda: 'id(espcontrol_app).display().clear(espcontrol::DisplayRequestSource::MANUAL_SLEEP);'\n",
+            1,
+        ),
+        valid_active_navigation,
+        ("preserve manual sleep",),
+    )
+    expect_display_active_finalization_errors(
+        "completed active transitions restart idle handling",
+        valid_active_finalizer.replace(
+            "      - script.execute: display_active_finalize\n", "", 1
+        ),
+        valid_schedule_wake,
+        valid_active_navigation,
+        ("finalize every completed active transition",),
+    )
+    expect_display_active_finalization_errors(
+        "active finalizer restores configured brightness",
+        valid_active_finalizer.replace(
+            "            - script.execute: backlight_apply_brightness\n", "", 1
+        ),
+        valid_schedule_wake,
+        valid_active_navigation,
+        ("configured brightness",),
+    )
+    expect_display_active_finalization_errors(
+        "main-page navigation uses the active finalizer",
+        valid_active_finalizer,
+        valid_schedule_wake,
+        valid_active_navigation.replace(
+            "      - script.execute: display_active_finalize\n", "", 1
+        ),
+        ("after main-page navigation",),
+    )
     expect_clock_bar_navigation_errors(
         "late navigation requires active display mode",
         "script:\n"
@@ -7447,7 +7767,7 @@ def run_self_test() -> int:
         "    then:\n"
         "      - lambda: |-\n"
         "          hide_clock_bar_top_layer_widgets(nullptr, 0, nullptr, nullptr);\n"
-        "          lv_obj_clear_flag(id(clock_screensaver), LV_OBJ_FLAG_HIDDEN);\n"
+        "          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(clock_screensaver), false);\n"
         "          lv_obj_move_foreground(id(clock_screensaver));\n"
         "  - id: clock_screensaver_keep_on_top\n"
         "    then:\n"
@@ -7488,7 +7808,7 @@ def run_self_test() -> int:
         "    then:\n"
         "      - lambda: |-\n"
         "          hide_clock_bar_top_layer_widgets(nullptr, 0, nullptr, nullptr);\n"
-        "          lv_obj_clear_flag(id(clock_screensaver), LV_OBJ_FLAG_HIDDEN);\n"
+        "          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(clock_screensaver), false);\n"
         "          lv_obj_move_foreground(id(clock_screensaver));\n"
         "  - id: clock_screensaver_keep_on_top\n"
         "    then:\n"
@@ -7766,15 +8086,15 @@ def run_self_test() -> int:
     )
     expect_climate_step_errors(
         "climate ignores whole-number display step",
-        "constexpr int CLIMATE_DEFAULT_STEP_TENTHS = 5;\n"
+        "constexpr int CLIMATE_HALF_DEGREE_STEP_TENTHS = 5;\n"
         "inline int climate_round_to_step(ClimateControlCtx *ctx, int value) {\n"
-        "  int step = ctx->step_tenths;\n"
+        "  int step = ctx->reported_step_tenths;\n"
         "  int base = ctx->min_tenths;\n"
         "  return value;\n"
         "}\n"
         "inline void climate_control_open_modal(ClimateControlCtx *ctx) {\n"
-        "  climate_selected_target(ui.active) - ui.active->step_tenths;\n"
-        "  climate_selected_target(ui.active) + ui.active->step_tenths;\n"
+        "  climate_selected_target(ui.active) - ui.active->reported_step_tenths;\n"
+        "  climate_selected_target(ui.active) + ui.active->reported_step_tenths;\n"
         "}\n",
         (
             "keep climate temperature changes at a display-appropriate minimum",
@@ -7786,15 +8106,12 @@ def run_self_test() -> int:
     )
     expect_climate_step_errors(
         "climate uses configured step increment",
-        "constexpr int CLIMATE_DEFAULT_STEP_TENTHS = 5;\n"
+        "constexpr int CLIMATE_HALF_DEGREE_STEP_TENTHS = 5;\n"
         "constexpr int CLIMATE_WHOLE_NUMBER_STEP_TENTHS = 10;\n"
         "int configured_step_tenths = CLIMATE_WHOLE_NUMBER_STEP_TENTHS;\n"
         "inline int climate_effective_step_tenths(ClimateControlCtx *ctx) {\n"
-        "  if (!ctx) return CLIMATE_DEFAULT_STEP_TENTHS;\n"
-        "  if (ctx->configured_step_tenths == CLIMATE_DEFAULT_STEP_TENTHS ||\n"
-        "      ctx->configured_step_tenths == CLIMATE_WHOLE_NUMBER_STEP_TENTHS)\n"
-        "    return ctx->configured_step_tenths;\n"
-        "  return CLIMATE_WHOLE_NUMBER_STEP_TENTHS;\n"
+        "  if (!ctx) return CLIMATE_WHOLE_NUMBER_STEP_TENTHS;\n"
+        "  return ctx->configured_step_tenths;\n"
         "}\n"
         "inline int climate_round_to_step(ClimateControlCtx *ctx, int value) {\n"
         "  int step = climate_effective_step_tenths(ctx);\n"
@@ -7804,7 +8121,7 @@ def run_self_test() -> int:
         "inline ClimateControlCtx *create_climate_control_context(const ParsedCfg &p) {\n"
         "  ctx->configured_step_tenths = normalize_climate_temperature_step(\n"
         "    cfg_option_value(p.options, \"temperature_step\")) == \"0.5\"\n"
-        "      ? CLIMATE_DEFAULT_STEP_TENTHS\n"
+        "      ? CLIMATE_HALF_DEGREE_STEP_TENTHS\n"
         "      : CLIMATE_WHOLE_NUMBER_STEP_TENTHS;\n"
         "}\n"
         "inline void climate_control_open_modal(ClimateControlCtx *ctx) {\n"
@@ -7852,8 +8169,6 @@ def run_self_test() -> int:
         "inline auto navigation_home_targets() {}\n"
         "inline void navigation_find_label_target() { navigation_home_targets(); entry.display_order < best->display_order; }\n"
         "inline void navigation_find_slot_target() { entry.slot == slot; }\n"
-        "inline bool navigation_is_voice_target() { return normalized == \"device_volume\"; }\n"
-        "inline bool navigation_has_home_label_target() {}\n"
         "inline void navigation_activate_home_target() { navigation_return_home(main_page_obj); handle_button_click(target->config, target->slot, target->button); }\n"
         "inline void espcontrol_navigate() { normalized == \"home\" || normalized == \"main\"; }\n",
         "navigation_clear_home_targets();\n"
@@ -7861,13 +8176,9 @@ def run_self_test() -> int:
         "navigation_clear_home_targets();\n"
         "navigation_register_home_target(idx, pos, p.label, s.config->state, s.btn);\n",
         "inline bool navigation_driver_own_subpage() { navigation_register_subpage( }\n",
-        "if (navigation_is_voice_target(target) && !navigation_has_home_label_target(target)) { ${navigate_voice_target_code} } else { espcontrol_navigate(target, id(main_page)->obj); }\n",
-        {
-            "esp32-p4-86": "navigate_voice_target_code: |-\n  if (id(voice_services_enabled).state) { id(open_device_volume_control).execute(); }\n",
-            "future-voice-panel": "navigate_voice_target_code: |-\n  if (id(voice_services_enabled).state) { id(open_device_volume_control).execute(); }\n",
-            "other-p4": "navigate_voice_target_code: |-\n  ESP_LOGW(\"navigation\", \"Voice volume target is not available on this device\");\n",
-        },
-        ("esp32-p4-86", "future-voice-panel"),
+        "espcontrol_navigate(target, id(main_page)->obj);\n",
+        {},
+        (),
         (),
     )
     expect_connectivity_api_errors(
@@ -7967,7 +8278,7 @@ def run_self_test() -> int:
         api.write_text(original)
         assert not firmware_open_modal_api_errors(root, (package,))
         for token in ("mode: restart", "espcontrol_can_open_modal", "script.wait: screensaver_wake",
-                      "espcontrol_open_modal", "script.execute: home_screen_idle_check"):
+                      "espcontrol_open_modal", "espcontrol_navigation_ready", "script.execute: home_screen_idle_check"):
             source_path = api if token in original else scripts
             source_text = original if source_path == api else scripts.read_text(encoding="utf-8")
             source_path.write_text(source_text.replace(token, "removed"))

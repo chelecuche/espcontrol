@@ -1,5 +1,8 @@
 #pragma once
 
+#include "lvgl_object_flags.h"
+#include "modal_page_cover.h"
+
 // Internal implementation detail for button_grid.h. Include button_grid.h from device YAML.
 
 // Shared control modal helpers.
@@ -56,6 +59,7 @@ inline ControlModalDefinition control_modal_definition(ControlModalKind kind) {
     case ControlModalKind::FAN_PRESET:
       return {ControlModalPresentation::LIST, ControlModalChrome::CLOSE,
               ControlModalDismissPolicy::DISMISS};
+    case ControlModalKind::WEATHER_FORECAST:
     case ControlModalKind::NETWORK_STATUS:
       return {ControlModalPresentation::STATUS, ControlModalChrome::CLOSE,
               ControlModalDismissPolicy::DISMISS};
@@ -241,6 +245,187 @@ struct ControlModalNestedShell {
   lv_obj_t *panel = nullptr;
 };
 
+// Only the shared shell chrome is owned here. Modal-specific controls keep
+// their own state/accent colors and can register a separate refresh adapter.
+// Select lists own up to 64 rows; fan/climate controls need up to 52/51
+// simultaneous targets, including hidden tabs. Keep allocation bounded.
+constexpr uint8_t CONTROL_MODAL_THEME_PRESSED_CAPACITY = 64;
+
+struct ControlModalThemeTargets {
+  lv_obj_t *overlay = nullptr;
+  lv_obj_t *panel = nullptr;
+  lv_obj_t *close_button = nullptr;
+  bool nested = false;
+  bool content_owned = false;
+  lv_obj_t *theme_tabs[10]{};
+  uint8_t theme_tab_count = 0;
+  lv_obj_t *theme_pressed[CONTROL_MODAL_THEME_PRESSED_CAPACITY]{};
+  uint8_t theme_pressed_count = 0;
+  lv_obj_t *theme_disabled[8]{};
+  uint8_t theme_disabled_count = 0;
+};
+
+inline ControlModalThemeTargets (&control_modal_theme_targets())[2] {
+  static ControlModalThemeTargets targets[2]{};
+  return targets;
+}
+
+inline ControlModalThemeTargets *control_modal_theme_owner(lv_obj_t *obj) {
+  if (!obj) return nullptr;
+  for (auto &targets : control_modal_theme_targets()) {
+    if (!targets.panel || targets.content_owned) continue;
+    for (lv_obj_t *parent = obj; parent; parent = lv_obj_get_parent(parent))
+      if (parent == targets.panel) return &targets;
+  }
+  return nullptr;
+}
+
+inline void control_modal_theme_child_deleted(lv_event_t *event) {
+  lv_obj_t *obj = static_cast<lv_obj_t *>(lv_event_get_target(event));
+  for (auto &targets : control_modal_theme_targets()) {
+    for (uint8_t i = 0; i < targets.theme_tab_count;) {
+      if (targets.theme_tabs[i] != obj) { ++i; continue; }
+      for (uint8_t j = i + 1; j < targets.theme_tab_count; ++j)
+        targets.theme_tabs[j - 1] = targets.theme_tabs[j];
+      targets.theme_tabs[--targets.theme_tab_count] = nullptr;
+    }
+    for (uint8_t i = 0; i < targets.theme_pressed_count;) {
+      if (targets.theme_pressed[i] != obj) { ++i; continue; }
+      for (uint8_t j = i + 1; j < targets.theme_pressed_count; ++j)
+        targets.theme_pressed[j - 1] = targets.theme_pressed[j];
+      targets.theme_pressed[--targets.theme_pressed_count] = nullptr;
+    }
+    for (uint8_t i = 0; i < targets.theme_disabled_count;) {
+      if (targets.theme_disabled[i] != obj) { ++i; continue; }
+      for (uint8_t j = i + 1; j < targets.theme_disabled_count; ++j)
+        targets.theme_disabled[j - 1] = targets.theme_disabled[j];
+      targets.theme_disabled[--targets.theme_disabled_count] = nullptr;
+    }
+  }
+}
+
+inline void control_modal_track_theme_tab(lv_obj_t *tab) {
+  auto *targets = control_modal_theme_owner(tab);
+  if (!targets) return;
+  for (uint8_t i = 0; i < targets->theme_tab_count; ++i)
+    if (targets->theme_tabs[i] == tab) return;
+  if (targets->theme_tab_count < 10) {
+    bool tracked = false;
+    for (uint8_t i = 0; i < targets->theme_pressed_count; ++i)
+      if (targets->theme_pressed[i] == tab) tracked = true;
+    for (uint8_t i = 0; i < targets->theme_disabled_count; ++i)
+      if (targets->theme_disabled[i] == tab) tracked = true;
+    if (!tracked) lv_obj_add_event_cb(tab, control_modal_theme_child_deleted, LV_EVENT_DELETE, nullptr);
+    targets->theme_tabs[targets->theme_tab_count++] = tab;
+  } else {
+    ESP_LOGW("theme", "Modal tab targets full (10); control will not follow theme changes");
+  }
+}
+
+inline void control_modal_track_theme_pressed(lv_obj_t *button) {
+  auto *targets = control_modal_theme_owner(button);
+  if (!targets) return;
+  for (uint8_t i = 0; i < targets->theme_pressed_count; ++i)
+    if (targets->theme_pressed[i] == button) return;
+  if (targets->theme_pressed_count < CONTROL_MODAL_THEME_PRESSED_CAPACITY) {
+    bool tracked = false;
+    for (uint8_t i = 0; i < targets->theme_tab_count; ++i)
+      if (targets->theme_tabs[i] == button) tracked = true;
+    for (uint8_t i = 0; i < targets->theme_disabled_count; ++i)
+      if (targets->theme_disabled[i] == button) tracked = true;
+    if (!tracked) lv_obj_add_event_cb(button, control_modal_theme_child_deleted, LV_EVENT_DELETE, nullptr);
+    targets->theme_pressed[targets->theme_pressed_count++] = button;
+  } else {
+    ESP_LOGW("theme", "Modal pressed targets full (%u); control will not follow theme changes",
+             static_cast<unsigned>(CONTROL_MODAL_THEME_PRESSED_CAPACITY));
+  }
+}
+
+inline void control_modal_track_theme_disabled(lv_obj_t *button) {
+  auto *targets = control_modal_theme_owner(button);
+  if (!targets) return;
+  for (uint8_t i = 0; i < targets->theme_disabled_count; ++i)
+    if (targets->theme_disabled[i] == button) return;
+  if (targets->theme_disabled_count < 8) {
+    bool tracked = false;
+    for (uint8_t i = 0; i < targets->theme_tab_count; ++i)
+      if (targets->theme_tabs[i] == button) tracked = true;
+    for (uint8_t i = 0; i < targets->theme_pressed_count; ++i)
+      if (targets->theme_pressed[i] == button) tracked = true;
+    if (!tracked) lv_obj_add_event_cb(button, control_modal_theme_child_deleted, LV_EVENT_DELETE, nullptr);
+    targets->theme_disabled[targets->theme_disabled_count++] = button;
+  } else {
+    ESP_LOGW("theme", "Modal disabled targets full (8); control will not follow theme changes");
+  }
+}
+
+inline void control_modal_apply_readable_content_foreground(lv_obj_t *obj,
+                                                             uint32_t color) {
+  if (!obj) return;
+  if (lv_obj_check_type(obj, &lv_label_class))
+    lv_obj_set_style_text_color(obj, lv_color_hex(color), LV_PART_MAIN);
+  const uint32_t child_count = lv_obj_get_child_cnt(obj);
+  for (uint32_t i = 0; i < child_count; ++i)
+    control_modal_apply_readable_content_foreground(lv_obj_get_child(obj, i), color);
+}
+
+inline void control_modal_apply_theme(void *context, const ThemePalette &theme) {
+  const auto &targets = *static_cast<ControlModalThemeTargets *>(context);
+  if (targets.nested && targets.overlay) {
+    lv_obj_set_style_bg_color(targets.overlay, lv_color_hex(theme.overlay), LV_PART_MAIN);
+  }
+  if (targets.panel) {
+    lv_obj_set_style_bg_color(targets.panel,
+                              lv_color_hex(theme_display_color(theme.surface_secondary)),
+                              LV_PART_MAIN);
+  }
+  if (targets.close_button) {
+    theme_restyle_pressed_fill(targets.close_button, theme);
+    lv_obj_t *label = lv_obj_get_child(targets.close_button, 0);
+    if (label) lv_obj_set_style_text_color(label, lv_color_hex(theme.text_primary), LV_PART_MAIN);
+  }
+  if (!targets.content_owned && targets.panel)
+    theme_restyle_tree(targets.panel, theme_refresh_previous(), theme);
+  if (!targets.content_owned) {
+    for (uint8_t i = 0; i < targets.theme_tab_count; ++i)
+      theme_restyle_tab(targets.theme_tabs[i], theme);
+    for (uint8_t i = 0; i < targets.theme_pressed_count; ++i) {
+      lv_obj_t *button = targets.theme_pressed[i];
+      theme_restyle_pressed_fill(button, theme);
+      if (button && espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_USER_1>(button) &&
+          !espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_USER_3>(button)) {
+        const lv_color32_t button_color = lv_color_to_32(
+            lv_obj_get_style_bg_color(button, LV_PART_MAIN), LV_OPA_COVER);
+        const uint32_t button_rgb = (static_cast<uint32_t>(button_color.red) << 16) |
+                                    (static_cast<uint32_t>(button_color.green) << 8) |
+                                    button_color.blue;
+        control_modal_apply_readable_content_foreground(
+            button, readable_text_color_for_bg(button_rgb));
+      }
+    }
+    for (uint8_t i = 0; i < targets.theme_disabled_count; ++i)
+      theme_restyle_disabled_step(targets.theme_disabled[i], theme);
+  }
+}
+
+inline void control_modal_register_theme(const ControlModalThemeTargets &targets) {
+  auto &stored = control_modal_theme_targets()[targets.nested ? 1 : 0];
+  const bool new_owner = stored.overlay != targets.overlay;
+  stored = targets;
+  if (!stored.overlay) return;
+  if (!register_theme_refresh(stored.overlay, control_modal_apply_theme, &stored))
+    ESP_LOGW("theme", "Refresh registry full; modal will not follow theme changes");
+  if (new_owner) {
+    lv_obj_add_event_cb(stored.overlay, [](lv_event_t *event) {
+      lv_obj_t *owner = static_cast<lv_obj_t *>(lv_event_get_target(event));
+      unregister_theme_refresh(owner);
+      for (auto &entry : control_modal_theme_targets())
+        if (entry.overlay == owner) entry = {};
+    }, LV_EVENT_DELETE, nullptr);
+  }
+  apply_current_theme();
+}
+
 struct ControlModalToastShell {
   lv_obj_t *box = nullptr;
 };
@@ -412,13 +597,13 @@ inline void control_modal_apply_tab_row(lv_obj_t *tab_row,
                                         int width_compensation_percent) {
   if (!tab_row) return;
   if (tabs_layout.show_tab_bar) {
-    lv_obj_clear_flag(tab_row, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(tab_row, false);
     lv_obj_set_size(tab_row, tabs_layout.tab_frame_w, tabs_layout.tab_frame_h);
     apply_width_compensation(tab_row, width_compensation_percent);
     lv_obj_set_style_radius(tab_row, tabs_layout.tab_frame_h / 2, LV_PART_MAIN);
     lv_obj_align(tab_row, LV_ALIGN_TOP_LEFT, tabs_layout.row_left, layout.inset + 2);
   } else {
-    lv_obj_add_flag(tab_row, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(tab_row, true);
   }
 }
 
@@ -426,12 +611,12 @@ inline lv_obj_t *control_modal_create_tab_row(lv_obj_t *panel) {
   if (!panel) return nullptr;
   lv_obj_t *tab_row = lv_obj_create(panel);
   if (!tab_row) return nullptr;
-  lv_obj_set_style_bg_color(tab_row, lv_color_hex(SECONDARY_GREY), LV_PART_MAIN);
+  lv_obj_set_style_bg_color(tab_row, lv_color_hex(theme_display_color(current_theme().surface_primary)), LV_PART_MAIN);
   lv_obj_set_style_bg_opa(tab_row, LV_OPA_COVER, LV_PART_MAIN);
   lv_obj_set_style_border_width(tab_row, 0, LV_PART_MAIN);
   lv_obj_set_style_shadow_width(tab_row, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(tab_row, 0, LV_PART_MAIN);
-  lv_obj_clear_flag(tab_row, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(tab_row, false);
   return tab_row;
 }
 
@@ -450,7 +635,7 @@ inline uint16_t control_modal_tab_icon_zoom(const ControlModalLayout &layout) {
 inline void control_modal_layout_tab_button(lv_obj_t *tab_btn,
                                             const ControlModalLayout &layout,
                                             const ControlModalTabLayout &tabs_layout,
-                                            int index, bool active) {
+                                            int index, bool active, bool position_only = false) {
   if (!tab_btn || !tabs_layout.show_tab_bar) return;
   lv_coord_t tab_btn_size = active ? tabs_layout.selected_tab_size : tabs_layout.tab_size;
   lv_obj_set_size(tab_btn, tab_btn_size, tab_btn_size);
@@ -458,6 +643,7 @@ inline void control_modal_layout_tab_button(lv_obj_t *tab_btn,
   lv_coord_t first_tab_x = (tabs_layout.tab_frame_w - tabs_layout.tabs_total_w) / 2;
   lv_coord_t tab_x = first_tab_x + index * (tabs_layout.tab_size + tabs_layout.tab_gap);
   lv_obj_align(tab_btn, LV_ALIGN_LEFT_MID, tab_x - (tab_btn_size - tabs_layout.tab_size) / 2, 0);
+  if (position_only) return;
   lv_obj_t *label = lv_obj_get_child(tab_btn, 0);
   if (label) lv_obj_set_style_transform_zoom(label, control_modal_tab_icon_zoom(layout), LV_PART_MAIN);
   control_modal_center_tab_icon(label);
@@ -546,18 +732,27 @@ inline void control_modal_style_overlay(lv_obj_t *overlay) {
   lv_obj_set_style_bg_opa(overlay, LV_OPA_TRANSP, LV_PART_MAIN);
   lv_obj_set_style_border_width(overlay, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(overlay, 0, LV_PART_MAIN);
-  lv_obj_clear_flag(overlay, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(overlay, false);
 }
 
 inline void control_modal_style_panel(lv_obj_t *panel, lv_coord_t radius) {
   if (!panel) return;
-  lv_obj_set_style_bg_color(panel, lv_color_hex(TERTIARY_GREY), LV_PART_MAIN);
+  lv_obj_set_style_bg_color(panel, lv_color_hex(theme_display_color(current_theme().surface_secondary)), LV_PART_MAIN);
   lv_obj_set_style_bg_opa(panel, LV_OPA_COVER, LV_PART_MAIN);
   lv_obj_set_style_border_width(panel, 0, LV_PART_MAIN);
   lv_obj_set_style_shadow_width(panel, 0, LV_PART_MAIN);
   lv_obj_set_style_radius(panel, radius, LV_PART_MAIN);
   lv_obj_set_style_pad_all(panel, 0, LV_PART_MAIN);
-  lv_obj_clear_flag(panel, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(panel, false);
+}
+
+inline lv_obj_t *control_modal_create_panel(lv_obj_t *overlay, lv_coord_t radius) {
+  auto *panel = lv_obj_create(overlay);
+  if (panel) {
+    control_modal_style_panel(panel, radius);
+    espcontrol::modal_page_cover::attach(panel);
+  }
+  return panel;
 }
 
 inline void control_modal_apply_panel_layout(lv_obj_t *overlay, lv_obj_t *panel,
@@ -593,24 +788,48 @@ inline void control_modal_apply_arc_layout(lv_obj_t *arc,
 
 inline void control_modal_apply_step_buttons_layout(lv_obj_t *minus_btn,
                                                     lv_obj_t *plus_btn,
-                                                    const ControlModalLayout &layout) {
+                                                    const ControlModalLayout &layout,
+                                                    bool align_bottom = false,
+                                                    lv_coord_t bottom_inset = 0,
+                                                    int fallback_icon_zoom = 0) {
+  lv_coord_t button_size = layout.btn_size;
+  const bool compact_landscape =
+    display_modal_uses_compact_landscape_controls(layout.profile);
+  if (compact_landscape) {
+    lv_coord_t compact_size = control_modal_scaled_px(56, layout.short_side);
+    if (compact_size < layout.profile.base_touch_target)
+      compact_size = layout.profile.base_touch_target;
+    if (button_size > compact_size) button_size = compact_size;
+  }
+  const auto alignment = align_bottom ? LV_ALIGN_BOTTOM_MID : LV_ALIGN_CENTER;
+  const lv_coord_t offset_y = align_bottom ? -bottom_inset : layout.controls_center_y;
   if (minus_btn) {
-    lv_obj_set_size(minus_btn, layout.btn_size, layout.btn_size);
-    lv_obj_set_style_radius(minus_btn, layout.btn_size / 2, LV_PART_MAIN);
-    lv_obj_align(minus_btn, LV_ALIGN_CENTER,
-      -(layout.btn_size + layout.controls_gap) / 2, layout.controls_center_y);
+    lv_obj_set_size(minus_btn, button_size, button_size);
+    lv_obj_set_style_radius(minus_btn, button_size / 2, LV_PART_MAIN);
+    lv_obj_align(minus_btn, alignment,
+      -(button_size + layout.controls_gap) / 2, offset_y);
   }
   if (plus_btn) {
-    lv_obj_set_size(plus_btn, layout.btn_size, layout.btn_size);
-    lv_obj_set_style_radius(plus_btn, layout.btn_size / 2, LV_PART_MAIN);
-    lv_obj_align(plus_btn, LV_ALIGN_CENTER,
-      (layout.btn_size + layout.controls_gap) / 2, layout.controls_center_y);
+    lv_obj_set_size(plus_btn, button_size, button_size);
+    lv_obj_set_style_radius(plus_btn, button_size / 2, LV_PART_MAIN);
+    lv_obj_align(plus_btn, alignment,
+      (button_size + layout.controls_gap) / 2, offset_y);
+  }
+  // Preserve caller-owned sizing unless the volume view supplies its baseline.
+  if (fallback_icon_zoom <= 0) return;
+  const int icon_zoom = compact_landscape ? 200 : fallback_icon_zoom;
+  for (lv_obj_t *button : {minus_btn, plus_btn}) {
+    lv_obj_t *label = button ? lv_obj_get_child(button, 0) : nullptr;
+    if (!label) continue;
+    lv_obj_set_style_transform_zoom(label, icon_zoom, LV_PART_MAIN);
+    control_modal_center_tab_icon(label);
   }
 }
 
 inline void control_modal_apply_pressed_fill(lv_obj_t *btn) {
   if (!btn) return;
-  lv_obj_set_style_bg_color(btn, lv_color_hex(SECONDARY_GREY),
+  control_modal_track_theme_pressed(btn);
+  lv_obj_set_style_bg_color(btn, lv_color_hex(theme_display_color(current_theme().surface_primary)),
     static_cast<lv_style_selector_t>(LV_PART_MAIN) | static_cast<lv_style_selector_t>(LV_STATE_PRESSED));
   lv_obj_set_style_bg_opa(btn, LV_OPA_COVER,
     static_cast<lv_style_selector_t>(LV_PART_MAIN) | static_cast<lv_style_selector_t>(LV_STATE_PRESSED));
@@ -630,20 +849,21 @@ inline void control_modal_setup_binary_toggle(
     ControlModalBinaryToggle *toggle) {
   if (!group || !toggle) return;
   control_modal_apply_pressed_fill(group);
-  lv_obj_add_flag(group, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_clear_flag(group, LV_OBJ_FLAG_SCROLLABLE);
-  if (first_option) lv_obj_clear_flag(first_option, LV_OBJ_FLAG_CLICKABLE);
-  if (second_option) lv_obj_clear_flag(second_option, LV_OBJ_FLAG_CLICKABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(group, true);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(group, false);
+  if (first_option) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(first_option, false);
+  if (second_option) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(second_option, false);
   lv_obj_add_event_cb(group, [](lv_event_t *e) {
     ControlModalBinaryToggle *toggle = static_cast<ControlModalBinaryToggle *>(
       lv_event_get_user_data(e));
     if (toggle && toggle->callback) toggle->callback();
-  }, LV_EVENT_CLICKED, toggle);
+  }, LV_EVENT_PRESSED, toggle);
 }
 
 inline void control_modal_apply_pressed_fill_color(lv_obj_t *btn,
                                                    uint32_t pressed_color) {
   if (!btn) return;
+  theme_set_content_pressed_fill(btn);
   control_modal_apply_pressed_fill(btn);
   lv_obj_set_style_bg_color(btn, lv_color_hex(pressed_color),
     static_cast<lv_style_selector_t>(LV_PART_MAIN) | static_cast<lv_style_selector_t>(LV_STATE_PRESSED));
@@ -672,12 +892,12 @@ inline lv_obj_t *control_modal_create_flat_icon_button(
   lv_obj_set_style_shadow_width(btn, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(btn, 0, LV_PART_MAIN);
   control_modal_apply_pressed_fill(btn);
-  lv_obj_clear_flag(btn, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(btn, false);
 
   lv_obj_t *label = lv_label_create(btn);
   if (label) {
     lv_label_set_display_text(label, icon);
-    lv_obj_set_style_text_color(label, lv_color_hex(DARK_TEXT_PRIMARY), LV_PART_MAIN);
+    lv_obj_set_style_text_color(label, lv_color_hex(current_theme().text_primary), LV_PART_MAIN);
     lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     if (font) lv_obj_set_style_text_font(label, font, LV_PART_MAIN);
     if (icon_zoom != 256) lv_obj_set_style_transform_zoom(label, icon_zoom, LV_PART_MAIN);
@@ -709,7 +929,7 @@ inline lv_obj_t *control_modal_create_round_button(lv_obj_t *parent, lv_coord_t 
     return nullptr;
   }
   lv_label_set_display_text(label, text);
-  lv_obj_set_style_text_color(label, lv_color_hex(DARK_TEXT_PRIMARY), LV_PART_MAIN);
+  lv_obj_set_style_text_color(label, lv_color_hex(current_theme().text_primary), LV_PART_MAIN);
   lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
   if (font) lv_obj_set_style_text_font(label, font, LV_PART_MAIN);
   lv_obj_center(label);
@@ -730,7 +950,7 @@ inline void control_modal_style_chrome_button(lv_obj_t *btn,
 
 inline void control_modal_style_translucent_chrome_button(lv_obj_t *btn) {
   if (!btn) return;
-  lv_obj_set_style_bg_color(btn, lv_color_hex(DARK_OVERLAY), LV_PART_MAIN);
+  lv_obj_set_style_bg_color(btn, lv_color_hex(current_theme().overlay), LV_PART_MAIN);
   lv_obj_set_style_bg_opa(btn, LV_OPA_50, LV_PART_MAIN);
   lv_obj_set_style_border_width(btn, 0, LV_PART_MAIN);
   lv_obj_set_style_shadow_width(btn, 0, LV_PART_MAIN);
@@ -798,20 +1018,19 @@ inline ControlModalShell control_modal_open_shell(ControlModalKind kind,
   }
   control_modal_style_overlay(shell.overlay);
 
-  shell.panel = lv_obj_create(shell.overlay);
+  shell.panel = control_modal_create_panel(shell.overlay, radius);
   if (!shell.panel) {
     ESP_LOGW("control_modal", "Unable to create modal panel");
     lv_obj_del(shell.overlay);
     shell.overlay = nullptr;
     return shell;
   }
-  control_modal_style_panel(shell.panel, radius);
   control_modal_apply_panel_layout(shell.overlay, shell.panel, shell.layout, radius);
 
   if (button_text) {
     shell.close_btn = control_modal_create_round_button(
       shell.panel, 32, button_text, icon_font,
-      DARK_BORDER, SECONDARY_GREY, width_compensation_percent);
+      theme_display_color(current_theme().border), theme_display_color(current_theme().surface_primary), width_compensation_percent);
     if (!shell.close_btn) {
       ESP_LOGW("control_modal", "Unable to create modal close button");
       lv_obj_del(shell.overlay);
@@ -820,12 +1039,14 @@ inline ControlModalShell control_modal_open_shell(ControlModalKind kind,
       return shell;
     }
     control_modal_style_chrome_button(shell.close_btn, shell.layout, button_top_right);
-    lv_obj_add_event_cb(shell.close_btn, [](lv_event_t *) {
+    bind_navigation_button_action(shell.close_btn, [](lv_event_t *) {
       control_modal_force_close_active();
-    }, LV_EVENT_CLICKED, nullptr);
+    }, nullptr);
   }
 
   control_modal_set_active(kind, shell.overlay, close_callback, definition.dismiss_policy);
+  control_modal_register_theme({shell.overlay, shell.panel, shell.close_btn, false,
+                                kind == ControlModalKind::IMAGE_CARD});
   set_clock_bar_modal_label(card_label);
   return shell;
 }
@@ -833,17 +1054,17 @@ inline ControlModalShell control_modal_open_shell(ControlModalKind kind,
 inline void control_modal_style_nested_overlay(lv_obj_t *overlay) {
   if (!overlay) return;
   lv_obj_set_size(overlay, lv_pct(100), lv_pct(100));
-  lv_obj_set_style_bg_color(overlay, lv_color_hex(DARK_OVERLAY), LV_PART_MAIN);
+  lv_obj_set_style_bg_color(overlay, lv_color_hex(current_theme().overlay), LV_PART_MAIN);
   lv_obj_set_style_bg_opa(overlay, LV_OPA_50, LV_PART_MAIN);
   lv_obj_set_style_border_width(overlay, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(overlay, 0, LV_PART_MAIN);
-  lv_obj_clear_flag(overlay, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(overlay, false);
 }
 
 inline void control_modal_style_nested_panel(lv_obj_t *panel, lv_coord_t radius) {
   if (!panel) return;
   lv_obj_set_height(panel, LV_SIZE_CONTENT);
-  lv_obj_set_style_bg_color(panel, lv_color_hex(TERTIARY_GREY), LV_PART_MAIN);
+  lv_obj_set_style_bg_color(panel, lv_color_hex(theme_display_color(current_theme().surface_secondary)), LV_PART_MAIN);
   lv_obj_set_style_bg_opa(panel, LV_OPA_COVER, LV_PART_MAIN);
   lv_obj_set_style_border_width(panel, 0, LV_PART_MAIN);
   lv_obj_set_style_shadow_width(panel, 0, LV_PART_MAIN);
@@ -853,7 +1074,7 @@ inline void control_modal_style_nested_panel(lv_obj_t *panel, lv_coord_t radius)
   lv_obj_set_layout(panel, LV_LAYOUT_FLEX);
   lv_obj_set_style_flex_flow(panel, LV_FLEX_FLOW_COLUMN, LV_PART_MAIN);
   lv_obj_align(panel, LV_ALIGN_CENTER, 0, 0);
-  lv_obj_clear_flag(panel, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(panel, false);
 }
 
 inline ControlModalNestedShell control_modal_open_nested_menu(lv_coord_t width,
@@ -873,10 +1094,12 @@ inline ControlModalNestedShell control_modal_open_nested_menu(lv_coord_t width,
   shell.panel = lv_obj_create(shell.overlay);
   lv_obj_set_width(shell.panel, width);
   control_modal_style_nested_panel(shell.panel, radius);
+  espcontrol::modal_page_cover::attach(shell.panel);
   ControlModalNestedActive &active = control_modal_nested_active();
   active.overlay = shell.overlay;
   active.close_callback = close_callback;
   active.closing = false;
+  control_modal_register_theme({shell.overlay, shell.panel, nullptr, true});
   return shell;
 }
 
@@ -889,7 +1112,7 @@ inline void control_modal_style_toast_box(lv_obj_t *box, lv_coord_t radius,
   lv_obj_set_style_shadow_width(box, 0, LV_PART_MAIN);
   lv_obj_set_style_radius(box, radius, LV_PART_MAIN);
   lv_obj_set_style_pad_all(box, 12, LV_PART_MAIN);
-  lv_obj_clear_flag(box, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(box, false);
 }
 
 inline ControlModalToastShell control_modal_open_toast(lv_coord_t width,
@@ -899,6 +1122,7 @@ inline ControlModalToastShell control_modal_open_toast(lv_coord_t width,
   shell.box = lv_obj_create(lv_layer_top());
   lv_obj_set_width(shell.box, width);
   control_modal_style_toast_box(shell.box, radius, bg_color);
+  espcontrol::modal_page_cover::attach(shell.box);
   return shell;
 }
 
@@ -911,7 +1135,7 @@ inline lv_obj_t *control_modal_create_title(lv_obj_t *parent,
   lv_label_set_display_text(title, text.c_str());
   lv_label_set_long_mode(title, LV_LABEL_LONG_DOT);
   lv_obj_set_width(title, width);
-  lv_obj_set_style_text_color(title, lv_color_hex(DARK_TEXT_PRIMARY), LV_PART_MAIN);
+  lv_obj_set_style_text_color(title, lv_color_hex(current_theme().text_primary), LV_PART_MAIN);
   lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
   if (font) lv_obj_set_style_text_font(title, font, LV_PART_MAIN);
   (void) width_compensation_percent;
@@ -949,18 +1173,19 @@ inline lv_obj_t *control_modal_create_list_row(lv_obj_t *parent,
   lv_obj_set_width(btn, lv_pct(100));
   lv_obj_set_height(btn, height);
   lv_obj_set_style_radius(btn, radius, LV_PART_MAIN);
+  theme_set_content_background(btn, active);
   lv_obj_set_style_bg_color(btn, lv_color_hex(active ? active_color : inactive_color), LV_PART_MAIN);
   lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, LV_PART_MAIN);
   lv_obj_set_style_border_width(btn, 0, LV_PART_MAIN);
   lv_obj_set_style_shadow_width(btn, 0, LV_PART_MAIN);
-  lv_obj_clear_flag(btn, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(btn, false);
   control_modal_apply_pressed_fill(btn);
 
   lv_obj_t *value = lv_label_create(btn);
   lv_label_set_display_text(value, label.c_str());
   lv_label_set_long_mode(value, LV_LABEL_LONG_DOT);
   lv_obj_set_width(value, lv_pct(100));
-  lv_obj_set_style_text_color(value, lv_color_hex(DARK_TEXT_PRIMARY), LV_PART_MAIN);
+  lv_obj_set_style_text_color(value, lv_color_hex(current_theme().text_primary), LV_PART_MAIN);
   lv_obj_set_style_text_align(value, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
   if (font) lv_obj_set_style_text_font(value, font, LV_PART_MAIN);
   (void) width_compensation_percent;
@@ -969,32 +1194,11 @@ inline lv_obj_t *control_modal_create_list_row(lv_obj_t *parent,
   return btn;
 }
 
-inline lv_obj_t *control_modal_create_text_button(
-    lv_obj_t *parent,
-    const std::string &text,
-    lv_coord_t max_width,
-    lv_coord_t min_width,
-    lv_coord_t min_height,
-    lv_coord_t radius,
-    uint32_t bg_color,
-    const lv_font_t *font) {
-  lv_obj_t *btn = lv_btn_create(parent);
+inline void control_modal_layout_text_button(lv_obj_t* btn, lv_obj_t* label, lv_coord_t max_width,
+                                             lv_coord_t min_width, lv_coord_t min_height) {
   lv_obj_set_size(btn, min_width, min_height);
-  lv_obj_set_style_radius(btn, radius, LV_PART_MAIN);
-  lv_obj_set_style_bg_color(btn, lv_color_hex(bg_color), LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, LV_PART_MAIN);
-  lv_obj_set_style_border_width(btn, 0, LV_PART_MAIN);
-  lv_obj_set_style_shadow_width(btn, 0, LV_PART_MAIN);
-  lv_obj_clear_flag(btn, LV_OBJ_FLAG_SCROLLABLE);
-  control_modal_apply_pressed_fill(btn);
-
-  lv_obj_t *label = lv_label_create(btn);
-  lv_label_set_display_text(label, text.c_str());
+  lv_obj_set_width(label, LV_SIZE_CONTENT);
   lv_label_set_long_mode(label, LV_LABEL_LONG_CLIP);
-  lv_obj_set_style_text_color(label, lv_color_hex(DARK_TEXT_PRIMARY), LV_PART_MAIN);
-  lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-  if (font) lv_obj_set_style_text_font(label, font, LV_PART_MAIN);
-
   lv_obj_update_layout(label);
   lv_coord_t pad_x = min_height / 2;
   if (pad_x < 14) pad_x = 14;
@@ -1015,5 +1219,34 @@ inline lv_obj_t *control_modal_create_text_button(
   if (button_height < min_height) button_height = min_height;
   lv_obj_set_size(btn, natural_width, button_height);
   lv_obj_center(label);
+}
+
+inline lv_obj_t *control_modal_create_text_button(
+    lv_obj_t *parent,
+    const std::string &text,
+    lv_coord_t max_width,
+    lv_coord_t min_width,
+    lv_coord_t min_height,
+    lv_coord_t radius,
+    uint32_t bg_color,
+    const lv_font_t *font) {
+  lv_obj_t *btn = lv_btn_create(parent);
+  lv_obj_set_size(btn, min_width, min_height);
+  lv_obj_set_style_radius(btn, radius, LV_PART_MAIN);
+  lv_obj_set_style_bg_color(btn, lv_color_hex(bg_color), LV_PART_MAIN);
+  lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, LV_PART_MAIN);
+  lv_obj_set_style_border_width(btn, 0, LV_PART_MAIN);
+  lv_obj_set_style_shadow_width(btn, 0, LV_PART_MAIN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(btn, false);
+  control_modal_apply_pressed_fill(btn);
+
+  lv_obj_t *label = lv_label_create(btn);
+  lv_label_set_display_text(label, text.c_str());
+  lv_label_set_long_mode(label, LV_LABEL_LONG_CLIP);
+  lv_obj_set_style_text_color(label, lv_color_hex(current_theme().text_primary), LV_PART_MAIN);
+  lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+  if (font) lv_obj_set_style_text_font(label, font, LV_PART_MAIN);
+
+  control_modal_layout_text_button(btn, label, max_width, min_width, min_height);
   return btn;
 }

@@ -1,3 +1,4 @@
+import { additionalSupportingMode } from "../application/card_supporting_information";
 import { configOptionValue, setConfigOptionValue } from "../model/config_primitives";
 import {
     cardContractAllowInSubpage,
@@ -9,16 +10,17 @@ import {
     cardContractPickerKey,
 } from "../generated/card_contract";
 import { escHtml, iconSlug } from "../application/ui_primitives";
-import { WEB_UI_COLORS } from "../state/ui_tokens";
+import { state } from "../state/app_instance";
+import { PREVIEW_THEME_COLORS, previewEffectiveTheme } from "../state/preview_theme";
 import type { CardRegistry, CardUiServices } from "../application/card_registry";
-import type { ConfigImageOptionsFeature } from "../application/config_image_options";
+import { isWeatherRadarCard, type ConfigImageOptionsFeature } from "../application/config_image_options";
 import type { ControlsFieldsFeature } from "../application/controls_fields";
 export function registerImageCardTypes(
     registry: CardRegistry,
     imageOptions: ConfigImageOptionsFeature,
     fields: ControlsFieldsFeature,
     cardUi: CardUiServices,
-): void {
+) {
     const { renderPreview } = cardUi;
     const { toggleRow } = fields;
     const {
@@ -90,7 +92,7 @@ export function registerImageCardTypes(
         syncIconField();
     }
     function renderImageModalSettings(this: any, panel?: any, b?: any, helpers?: any) {
-        var modeField: any = helpers.selectField("Expanded Image", helpers.idPrefix + "image-modal-mode", imageModalModeOptions(), imageModalMode(b));
+        var modeField: any = helpers.selectField("Image fit", helpers.idPrefix + "image-modal-mode", imageModalModeOptions(), imageModalMode(b));
         panel.appendChild(modeField.field);
         modeField.select.addEventListener("change", function (this: any) {
             setImageModalMode(b, this.value);
@@ -127,7 +129,7 @@ export function registerImageCardTypes(
             syncVisibility();
             let options = setConfigOptionValue(b.options, "image_modal_refresh_mode", refresh.select.value);
             options = setConfigOptionValue(options, "image_modal_refresh_interval", interval.select.value);
-            options = setConfigOptionValue(options, "image_modal_refresh_trigger", trigger.input.value.trim());
+            options = setConfigOptionValue(options, "image_modal_refresh_trigger", helpers.entityValue(trigger.input).trim());
             b.options = normalizeImageOptions(options, b.entity, true);
             helpers.saveField("options", b.options);
         }
@@ -138,6 +140,48 @@ export function registerImageCardTypes(
         entityInput.addEventListener("input", syncRefreshSettings);
         entityInput.addEventListener("change", syncRefreshSettings);
         syncVisibility();
+    }
+    function renderImageSettings(panel: any, b: any, helpers: any) {
+        if (imageIconEnabled(b)) {
+            if (!b.icon || b.icon === "Auto")
+                b.icon = "Camera";
+        }
+        else {
+            b.icon = "Auto";
+        }
+        b.icon_on = "Auto";
+        b.sensor = "";
+        b.unit = "";
+        b.precision = "";
+        b.options = normalizeImageOptions(b.options, b.entity, true);
+        const radar = isWeatherRadarCard(b);
+        const domains = cardContractDomains("image");
+        const entityField = helpers.renderCardEntityField(panel, b, helpers, radar ? {
+            entity: {
+                ...IMAGE_CARD_METADATA.entity,
+                label: "Radar Entity",
+                placeholder: "e.g. camera.weather_radar",
+                requiredMessage: "Add a radar entity before saving.",
+            },
+        } : IMAGE_CARD_METADATA);
+        if (radar)
+            helpers.requireEntityDomain(entityField.input, domains, "Choose a camera or image entity.");
+        var nameField: any = helpers.renderCardTextField(panel, b, helpers, {
+            text: {
+                label: "Name",
+                idSuffix: "image-name",
+                bindName: "label",
+                rerender: true,
+            },
+        });
+        nameField.field.setAttribute("data-sp-card-primary", "name");
+        renderImageLabelSettings(panel, b, helpers);
+        var modalSettingsDisclosure: any = helpers.disclosureSection("Image Settings", helpers.idPrefix + "image-modal-settings", false);
+        renderImageModalSettings(modalSettingsDisclosure.section, b, helpers);
+        panel.appendChild(modalSettingsDisclosure.panel);
+        const refreshSettings = helpers.disclosureSection("Refresh Settings", helpers.idPrefix + "image-refresh-settings", false);
+        renderImageRefreshSettings(refreshSettings.section, b, helpers, entityField.input, refreshSettings.panel);
+        panel.appendChild(refreshSettings.panel);
     }
     registry.register("image", {
         label: function (this: any) { return cardContractCardLabel("image"); },
@@ -156,56 +200,35 @@ export function registerImageCardTypes(
             b.precision = "";
             b.options = normalizeImageOptions(b.options, b.entity, true);
         },
-        renderSettings: function (this: any, panel?: any, b?: any, slot?: any, helpers?: any) {
-            if (imageIconEnabled(b)) {
-                if (!b.icon || b.icon === "Auto")
-                    b.icon = "Camera";
-            }
-            else {
-                b.icon = "Auto";
-            }
-            b.icon_on = "Auto";
-            b.sensor = "";
-            b.unit = "";
-            b.precision = "";
-            b.options = normalizeImageOptions(b.options, b.entity, true);
-            const entityField = helpers.renderCardEntityField(panel, b, helpers, IMAGE_CARD_METADATA);
-            var nameField: any = helpers.renderCardTextField(panel, b, helpers, {
-                text: {
-                    label: "Name",
-                    idSuffix: "image-name",
-                    bindName: "label",
-                    rerender: true,
-                },
-            });
-            nameField.field.setAttribute("data-sp-card-primary", "name");
-            renderImageLabelSettings(panel, b, helpers);
-            var modalSettingsDisclosure: any = helpers.disclosureSection("Modal Settings", helpers.idPrefix + "image-modal-settings", false);
-            renderImageModalSettings(modalSettingsDisclosure.section, b, helpers);
-            panel.appendChild(modalSettingsDisclosure.panel);
-            const refreshSettings = helpers.disclosureSection("Refresh Settings", helpers.idPrefix + "image-refresh-settings", false);
-            renderImageRefreshSettings(refreshSettings.section, b, helpers, entityField.input, refreshSettings.panel);
-            panel.appendChild(refreshSettings.panel);
-        },
+        renderSettings: (panel, b, _slot, helpers) => renderImageSettings(panel, b, helpers),
         renderPreview: function (this: any, b?: any, helpers?: any) {
-            var tertiaryColor: any = WEB_UI_COLORS.tertiary;
-            var label: any = imageLabelEnabled(b) ? String((b && b.label) || "Camera").trim() : "";
-            var iconName: any = b && b.icon && b.icon !== "Auto" ? iconSlug(b.icon) : "camera";
-            var icon: any = imageIconEnabled(b) ? '<span class="sp-image-preview-icon mdi mdi-' + iconName + '"></span>' : "";
+            var customBackground: any = helpers && helpers.cardBackgroundColor || "";
+            var tertiaryColor: any = customBackground || PREVIEW_THEME_COLORS[previewEffectiveTheme(state)].surfaceSecondary;
+            const radar = isWeatherRadarCard(b);
+            const defaultLabel = radar ? "Radar" : "Camera";
+            var label: any = imageLabelEnabled(b) ? String((b && b.label) || defaultLabel).trim() : "";
+            const showIcon = imageIconEnabled(b);
+            var iconName: any = showIcon && b.icon && b.icon !== "Auto" ? iconSlug(b.icon) : radar ? "radar" : "camera";
+            var iconColor: any = customBackground ? ' style="color:' + helpers.escHtml(helpers.cardTextColor) + '"' : "";
+            var icon: any = showIcon || radar ? '<span class="sp-image-preview-icon mdi mdi-' + iconName + '"' + iconColor + '></span>' : "";
+            const ageMode = additionalSupportingMode(b);
+            const age = ageMode === "age" || ageMode === "image_age";
             return {
-                buttonClass: "sp-image-card",
+                buttonClass: "sp-image-card" + (age ? " sp-image-age-card" : ""),
                 iconHtml: '<span class="sp-image-preview" style="background:#' + helpers.escHtml(tertiaryColor) + '">' +
                     icon +
                     '</span>',
-                labelHtml: label
-                    ? '<span class="sp-image-label"><span class="sp-image-label-stack">' +
+                labelHtml: label || age
+                    ? '<span class="sp-image-label"><span class="sp-image-label-stack">' + (label ?
                         '<span class="sp-image-label-text sp-image-label-shadow" aria-hidden="true">' +
                         helpers.escHtml(label) +
                         '</span><span class="sp-image-label-text sp-image-label-main">' +
                         helpers.escHtml(label) +
-                        '</span></span></span>'
+                        '</span>' : '') + (age ? '<span class="sp-card-sublabel">' + (ageMode === "image_age" ? "3 min" : "15 s") + '</span>' : '') +
+                        '</span></span>'
                     : "",
             };
         },
     });
+    return renderImageSettings;
 }

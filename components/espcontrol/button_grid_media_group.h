@@ -1,10 +1,11 @@
 #pragma once
 
+#include "media_group_discovery.h"
+
 // Shared, mostly pure helpers for Home Assistant media-player grouping.
 // Included by button_grid.h after the Home Assistant action boundary.
 
 constexpr uint64_t MEDIA_PLAYER_FEATURE_GROUPING = 524288ULL;
-constexpr const char *DEFAULT_MEDIA_SPEAKER_DISCOVERY_ENTITY = "sensor.speaker_group";
 
 struct MediaGroupDiscoveryItem {
   std::string entity_id;
@@ -14,74 +15,7 @@ struct MediaGroupDiscoveryItem {
   bool available = false;
 };
 
-inline std::string media_group_trim(std::string value) {
-  size_t first = value.find_first_not_of(" \t\r\n");
-  if (first == std::string::npos) return "";
-  size_t last = value.find_last_not_of(" \t\r\n");
-  value = value.substr(first, last - first + 1);
-  if (value.size() >= 2 &&
-      ((value.front() == '\'' && value.back() == '\'') ||
-       (value.front() == '"' && value.back() == '"'))) {
-    value = value.substr(1, value.size() - 2);
-  }
-  return value;
-}
 
-inline bool media_group_valid_entity_id(const std::string &entity_id) {
-  constexpr const char *prefix = "media_player.";
-  if (entity_id.rfind(prefix, 0) != 0 || entity_id.size() <= std::strlen(prefix)) return false;
-  for (size_t i = std::strlen(prefix); i < entity_id.size(); i++) {
-    unsigned char ch = static_cast<unsigned char>(entity_id[i]);
-    if (!std::isalnum(ch) && ch != '_') return false;
-  }
-  return true;
-}
-
-inline void media_group_append_unique(std::vector<std::string> &out,
-                                      const std::string &value) {
-  std::string entity_id = media_group_trim(value);
-  if (!media_group_valid_entity_id(entity_id)) return;
-  if (std::find(out.begin(), out.end(), entity_id) == out.end()) out.push_back(entity_id);
-}
-
-inline std::vector<std::string> media_group_parse_entity_list(const char *raw,
-                                                              size_t raw_size) {
-  std::vector<std::string> out;
-  if (!raw || raw_size == 0) return out;
-  std::string token;
-  char quote = 0;
-  bool escaped = false;
-  for (size_t i = 0; i < raw_size; i++) {
-    char ch = raw[i];
-    if (escaped) {
-      token.push_back(ch);
-      escaped = false;
-      continue;
-    }
-    if (ch == '\\' && quote != 0) {
-      escaped = true;
-      continue;
-    }
-    if ((ch == '\'' || ch == '"')) {
-      if (quote == 0) quote = ch;
-      else if (quote == ch) quote = 0;
-      else token.push_back(ch);
-      continue;
-    }
-    if (quote == 0 && (ch == ',' || ch == '[' || ch == ']')) {
-      media_group_append_unique(out, token);
-      token.clear();
-      continue;
-    }
-    token.push_back(ch);
-  }
-  media_group_append_unique(out, token);
-  return out;
-}
-
-inline std::vector<std::string> media_group_parse_entity_list(const std::string &raw) {
-  return media_group_parse_entity_list(raw.data(), raw.size());
-}
 
 inline std::vector<std::string> media_group_parse_discovery_data(const std::string &raw) {
   std::vector<std::string> out;
@@ -224,7 +158,7 @@ inline std::vector<MediaGroupDiscoveryItem> media_group_parse_discovery_v2(
       char *end = nullptr;
       float volume = std::strtof(volume_text.c_str(), &end);
       if (!end || end == volume_text.c_str() || *end != '\0' || !std::isfinite(volume)) return {};
-      item.volume_pct = std::max(0, std::min(100, (int) std::lround(volume * 100.0f)));
+      item.volume_pct = static_cast<int>(std::lround(std::clamp(volume, 0.0f, 1.0f) * 100.0f));
       item.volume_known = true;
     }
     item.available = item.volume_known;
@@ -299,8 +233,8 @@ inline std::vector<MediaGroupDiscoveryItem> media_group_parse_discovery_items(
     if (i < volume_values.size()) {
       char *end = nullptr;
       float volume = std::strtof(volume_values[i].c_str(), &end);
-      if (end && end != volume_values[i].c_str()) {
-        item.volume_pct = std::max(0, std::min(100, (int) std::lround(volume * 100.0f)));
+      if (end && end != volume_values[i].c_str() && std::isfinite(volume)) {
+        item.volume_pct = static_cast<int>(std::lround(std::clamp(volume, 0.0f, 1.0f) * 100.0f));
         item.volume_known = true;
         item.available = true;
       }
@@ -310,14 +244,9 @@ inline std::vector<MediaGroupDiscoveryItem> media_group_parse_discovery_items(
   return out;
 }
 
-inline std::string media_group_discovery_entity(const std::string &configured) {
-  std::string entity_id = media_group_trim(configured);
-  return entity_id.empty() ? DEFAULT_MEDIA_SPEAKER_DISCOVERY_ENTITY : entity_id;
-}
 
-inline const char *media_group_discovery_attribute(const std::string &entity_id) {
-  return entity_id.rfind("sensor.", 0) == 0 ? "data" : "entity_id";
-}
+
+
 
 inline uint64_t media_group_parse_supported_features(const std::string &raw) {
   std::string value_text = media_group_trim(raw);
@@ -340,17 +269,13 @@ inline bool media_group_speaker_tab_available(bool grouping_supported,
   return grouping_supported && (discovery_available || live_group_available);
 }
 
-inline bool media_group_defer_volume_actions(size_t group_size) {
-  return group_size > 1;
-}
-
 inline int media_group_step_volume(int current_volume, bool increase,
-                                   int maximum_volume) {
+                                   int maximum_volume, int increment) {
   current_volume = std::max(0, std::min(100, current_volume));
   maximum_volume = std::max(1, std::min(100, maximum_volume));
-  if (!increase) return std::max(0, current_volume - 1);
+  if (!increase) return std::max(0, current_volume - increment);
   if (current_volume >= maximum_volume) return current_volume;
-  return std::min(maximum_volume, current_volume + 1);
+  return std::min(maximum_volume, current_volume + increment);
 }
 
 inline std::vector<std::string> media_group_merge_candidates(
@@ -364,11 +289,47 @@ inline std::vector<std::string> media_group_merge_candidates(
   return out;
 }
 
+inline bool media_group_state_available(const std::string &raw) {
+  return media_group_trim(raw) != "unavailable";
+}
+
+inline std::vector<MediaGroupDiscoveryItem> media_group_merge_member_readings(
+    std::vector<MediaGroupDiscoveryItem> items,
+    const std::vector<MediaGroupMemberReading> &readings) {
+  for (const MediaGroupMemberReading &reading : readings) {
+    if (reading.entity_id.empty()) continue;
+    if (!reading.volume_reported && !reading.state_known &&
+        reading.friendly_name.empty()) continue;
+    MediaGroupDiscoveryItem *item = nullptr;
+    for (MediaGroupDiscoveryItem &candidate : items) {
+      if (candidate.entity_id == reading.entity_id) {
+        item = &candidate;
+        break;
+      }
+    }
+    if (!item) {
+      MediaGroupDiscoveryItem added;
+      added.entity_id = reading.entity_id;
+      added.available = true;
+      items.push_back(std::move(added));
+      item = &items.back();
+    }
+    if (!reading.friendly_name.empty()) item->friendly_name = reading.friendly_name;
+    if (reading.volume_reported) {
+      item->volume_known = reading.volume_known;
+      if (reading.volume_known) item->volume_pct = reading.volume_pct;
+    }
+    if (reading.state_known) item->available = reading.available;
+  }
+  return items;
+}
+
 struct MediaGroupVolumeState {
   std::string entity_id;
   int volume_pct = 0;
   bool volume_known = false;
   bool available = true;
+  uint32_t pending_until_ms = 0;
 };
 
 inline bool media_group_mean_volume(const std::vector<MediaGroupVolumeState> &members,
@@ -395,7 +356,10 @@ inline std::vector<int> media_group_delta_volumes(
   int current_mean = 0;
   if (!media_group_mean_volume(members, &current_mean)) return out;
   maximum_volume = std::max(1, std::min(100, maximum_volume));
-  requested_mean = std::max(0, std::min(maximum_volume, requested_mean));
+  // A cap limits increases; it must not turn a one-step decrease above the
+  // cap into a jump straight down to it.
+  requested_mean = std::max(0, std::min(
+    std::max(current_mean, maximum_volume), requested_mean));
   int delta = requested_mean - current_mean;
   out.reserve(members.size());
   for (const MediaGroupVolumeState &member : members) {
@@ -420,8 +384,12 @@ inline std::string media_group_members_json(const std::vector<std::string> &memb
 }
 
 inline uint32_t next_media_group_call_id() {
+#ifdef ESPCONTROL_SDK_HA_ACTION_IDS
+  return ha_next_sdk_action_response_call_id();
+#else
   static uint32_t call_id = 500000;
   return call_id++;
+#endif
 }
 
 inline bool send_media_group_join_action(

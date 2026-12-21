@@ -4,8 +4,10 @@
 
 #include <functional>
 
-#include "grid_navigation_service.h"
 #include "espcontrol_app_core.h"
+#include "grid_navigation_service.h"
+#include "lvgl_object_flags.h"
+#include "page_scene_selection.h"
 
 // Implemented by button_grid_image.h; navigation calls this when a subpage
 // becomes active after the S3 camera screensaver released image buffers.
@@ -27,6 +29,7 @@ struct NavigationSubpageEntry {
   std::string kind;
   lv_obj_t *screen = nullptr;
   lv_obj_t *back_button = nullptr;
+  bool back_neutral_background = true;
   BtnSlot back_slot{};
   struct Card {
     int index = 0;
@@ -34,6 +37,9 @@ struct NavigationSubpageEntry {
     BtnSlot slot{};
     SubpageBtn definition{};
     int display_order = 0;
+    bool neutral_background = true;
+    bool sensor_surface = false;
+    bool secondary_surface = false;
   };
   std::vector<Card> cards;
 };
@@ -88,16 +94,30 @@ inline std::string navigation_lower(const std::string &value) {
 }
 
 inline void navigation_hide_modals() {
+  if (espcontrol::pooled_application_selected()) {
+    if (auto *scene = espcontrol::application_scene_navigation())
+      scene->close_modal();
+    return;
+  }
   control_modal_close_nested_menu();
   control_modal_force_close_active();
 }
 
 inline void navigation_close_modals_for_display_takeover() {
+  if (espcontrol::pooled_application_selected()) {
+    if (auto *scene = espcontrol::application_scene_navigation())
+      scene->display_takeover();
+    return;
+  }
   control_modal_close_nested_menu();
   control_modal_close_for_display_takeover(alarm_display_takeover_active());
 }
 
 inline bool navigation_return_home(lv_obj_t *main_page_obj) {
+  if (espcontrol::pooled_application_selected()) {
+    auto *scene = espcontrol::application_scene_navigation();
+    return main_page_obj && scene && scene->home();
+  }
   navigation_hide_modals();
   if (main_page_obj == nullptr) {
     ESP_LOGW("navigation", "Main page is not ready");
@@ -184,24 +204,6 @@ inline int navigation_slot_from_target(const std::string &target) {
   return slot;
 }
 
-inline bool navigation_is_voice_target(const std::string &target) {
-  std::string normalized = navigation_lower(navigation_trim(target));
-  return normalized == "voice" || normalized == "mic" ||
-         normalized == "microphone" || normalized == "speaker" ||
-         normalized == "volume" || normalized == "device_volume";
-}
-
-inline bool navigation_has_home_label_target(const std::string &target) {
-  std::string wanted = navigation_lower(navigation_trim(target));
-  if (wanted.empty()) return false;
-
-  for (auto &entry : navigation_home_targets()) {
-    if (entry.button == nullptr || entry.label.empty()) continue;
-    if (navigation_lower(entry.label) == wanted) return true;
-  }
-  return false;
-}
-
 inline NavigationHomeTargetEntry *navigation_find_label_target(
     const std::string &target, bool *duplicate_found = nullptr) {
   if (duplicate_found) *duplicate_found = false;
@@ -252,6 +254,10 @@ inline NavigationSubpageEntry *navigation_find_slot(int slot) {
 }
 
 inline int navigation_active_subpage_slot() {
+  if (espcontrol::pooled_application_selected()) {
+    auto *scene = espcontrol::application_scene_navigation();
+    return scene ? scene->subpage_slot() : 0;
+  }
   lv_obj_t *active = lv_scr_act();
   for (const auto &entry : navigation_subpages()) {
     if (entry.screen == active) return entry.slot;
@@ -260,19 +266,52 @@ inline int navigation_active_subpage_slot() {
 }
 
 inline std::string navigation_active_subpage_label() {
+  if (espcontrol::pooled_application_selected()) {
+    auto *scene = espcontrol::application_scene_navigation();
+    return scene ? std::string(scene->subpage_label()) : std::string{};
+  }
   NavigationHomeTargetEntry *parent =
       navigation_find_slot_target(navigation_active_subpage_slot());
   return parent == nullptr ? "" : parent->label;
 }
 
+inline std::string navigation_visible_dashboard_page(lv_obj_t *main_page_obj) {
+  std::string path;
+  if (!main_page_obj) return path;
+  if (espcontrol::pooled_application_selected()) {
+    if (auto *scene = espcontrol::application_scene_navigation())
+      path = scene->visible_page_path();
+  } else if (!screen_lock_enabled() && !alarm_display_takeover_active()) {
+    if (lv_scr_act() == main_page_obj) {
+      path = "Home";
+    } else if (const auto slot = navigation_active_subpage_slot(); slot > 0) {
+      const auto label = navigation_active_subpage_label();
+      path = "Home / " + (label.empty() ? "Folder " + std::to_string(slot) : label);
+      if (!label.empty()) {
+        for (const auto &sibling : navigation_home_targets()) {
+          const auto *page = navigation_find_slot(sibling.slot);
+          if (sibling.slot != slot && page && sibling.button &&
+              !espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(sibling.button) &&
+              navigation_lower(sibling.label) == navigation_lower(label)) {
+            path += " [slot " + std::to_string(slot) + "]";
+            break;
+          }
+        }
+      }
+    }
+  }
+  espcontrol::limit_home_assistant_page_state(path);
+  return path;
+}
+
 inline void navigation_refresh_subpage_label() {
-  if (network_status_modal_ui().overlay != nullptr) {
-    set_clock_bar_subpage_label(espcontrol_i18n(std::string("Settings")));
+  if (espcontrol::pooled_application_selected()) {
+    if (auto *scene = espcontrol::application_scene_navigation())
+      scene->refresh_chrome();
     return;
   }
-  const auto &volume = media_volume_modal_ui();
-  if (volume.overlay && volume.active && !volume.active->clock_bar_title.empty()) {
-    set_clock_bar_subpage_label(volume.active->clock_bar_title);
+  if (network_status_modal_ui().overlay != nullptr) {
+    set_clock_bar_subpage_label(espcontrol_i18n(std::string("Settings")));
     return;
   }
   set_clock_bar_subpage_label(navigation_active_subpage_label());
@@ -287,22 +326,28 @@ inline bool navigation_restore_subpage_slot(int slot) {
 }
 
 inline void navigation_register_subpage_back_button(int slot,
-                                                    const BtnSlot &back_slot) {
+                                                    const BtnSlot &back_slot,
+                                                    bool neutral_background = true) {
   NavigationSubpageEntry *entry = navigation_find_slot(slot);
   if (entry != nullptr) {
     entry->back_button = back_slot.btn;
+    entry->back_neutral_background = neutral_background;
     entry->back_slot = back_slot;
   }
 }
 
 inline void navigation_register_subpage_card(int slot, int index,
                                              const BtnSlot &card_slot,
-                                             const SubpageBtn &definition) {
+                                             const SubpageBtn &definition,
+                                             bool neutral_background,
+                                             bool sensor_surface,
+                                             bool secondary_surface = false) {
   if (index <= 0 || card_slot.btn == nullptr) return;
   NavigationSubpageEntry *entry = navigation_find_slot(slot);
   if (entry == nullptr) return;
   entry->cards.push_back({index, card_slot.btn, card_slot, definition,
-                          static_cast<int>(entry->cards.size())});
+                          static_cast<int>(entry->cards.size()),
+                          neutral_background, sensor_surface, secondary_surface});
 }
 
 inline void navigation_retire_subpage(int slot, lv_obj_t *main_page_obj) {
@@ -359,6 +404,10 @@ inline bool navigation_activate_home_target(NavigationHomeTargetEntry *target,
 
 inline bool espcontrol_navigate(const std::string &target,
                                 lv_obj_t *main_page_obj) {
+  if (espcontrol::pooled_application_selected()) {
+    auto *scene = espcontrol::application_scene_navigation();
+    return main_page_obj && scene && scene->navigate(target);
+  }
   std::string normalized = navigation_lower(navigation_trim(target));
   if (normalized.empty()) {
     ESP_LOGW("navigation", "Navigation target is empty");

@@ -3,6 +3,7 @@
   "private": true,
   "license": "PolyForm-Noncommercial-1.0.0",
   "scripts": {
+    "prepare:ci": "python3 scripts/prepare_ci.py",
     "check:all": "python3 scripts/check_tasks.py run all",
     "check:backup-contract": "python3 scripts/check_tasks.py run-task backup-contract",
     "check:card-contract-outputs": "python3 scripts/check_tasks.py run-task card-contract-outputs",
@@ -10,7 +11,6 @@
     "check:ci": "python3 scripts/check_tasks.py run ci",
     "check:config": "python3 scripts/check_tasks.py run-task config",
     "check:cover-art-contract": "python3 scripts/check_tasks.py run-task cover-art-contract",
-    "check:dev-docs": "python3 scripts/check_tasks.py run-task dev-docs",
     "check:device-matrix": "python3 scripts/check_tasks.py run-task device-matrix",
     "check:device-profiles": "python3 scripts/check_tasks.py run-task device-profiles",
     "check:device-api": "python3 scripts/check_tasks.py run-task device-api",
@@ -27,6 +27,10 @@
     "check:generated": "python3 scripts/check_tasks.py run-task generated",
     "check:local-artifacts": "python3 scripts/check_tasks.py run-task local-artifacts",
     "check:local-esphome": "python3 scripts/check_tasks.py run-task local-esphome",
+    "check:device-runtime-tests": "python3 scripts/check_tasks.py run-task device-runtime-tests",
+    "capture:device-logs": "python3 scripts/capture_device_logs.py",
+    "test:device-performance": "python3 scripts/test_device_performance.py",
+    "test:device-runtime": "python3 scripts/test_device_runtime.py",
     "check:memory-monitor": "python3 scripts/check_tasks.py run-task memory-monitor",
     "check:model-contract": "python3 scripts/check_tasks.py run-task model-contract",
     "check:product": "python3 scripts/check_tasks.py run product",
@@ -50,21 +54,32 @@
     "check:web-browser-smoke": "python3 scripts/check_tasks.py run-task web-browser-smoke",
     "changelog:release": "python3 scripts/release_changelog.py",
     "docs:dev": "vitepress dev docs",
-    "docs:build": "vitepress build docs && python3 scripts/check_docs_site.py",
+    "docs:build": "node scripts/check_docs_installer.js && vitepress build docs && python3 scripts/check_docs_site.py",
     "docs:preview": "vitepress preview docs",
     "test": "npm run check:fast",
     "test:ci": "npm run check:ci",
     "test:firmware": "python3 scripts/check_tasks.py run-task firmware-tests",
+    "test:device-web": "python3 scripts/test_device_web_transport.py",
+    "check:device-web-transport-tests": "python3 scripts/check_tasks.py run-task device-web-transport-tests",
     "test:web-unit": "python3 scripts/check_tasks.py run-task web-unit",
     "test:web-browser": "python3 scripts/check_tasks.py run-task web-browser-smoke",
+    "test:preview-resize": "node scripts/check_preview_resize.js",
     "test:mutations": "python3 scripts/check_tasks.py run-task mutations",
-    "webserver:build": "python3 scripts/build.py www"
+    "webserver:build": "python3 scripts/build.py www",
+    "docs:check-installer": "node scripts/check_docs_installer.js --browser"
   },
   "devDependencies": {
+    "@mdi/font": "7.4.47",
     "esbuild": "^0.28.0",
+    "esp-web-tools": "10.5.2",
     "playwright": "^1.60.0",
     "postcss": "^8.5.15",
     "typescript": "^7.0.0",
     "vitepress": "^1.6.3"
+  },
+  "overrides": {
+    "esp-web-tools": {
+      "esptool-js": "0.7.1"
+    }
   }
 }

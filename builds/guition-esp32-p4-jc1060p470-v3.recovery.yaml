@@ -1,0 +1,2 @@
+packages:
+  factory: !include guition-esp32-p4-jc1060p470-v3.factory.yaml

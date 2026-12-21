@@ -96,7 +96,7 @@ inline bool garage_state_is_active(const std::string &state) {
 }
 
 inline bool cover_toggle_state_is_active(const std::string &state) {
-  return state == "open" || state == "opening" || state == "closing";
+  return state == "closed" || state == "closing";
 }
 
 inline bool garage_state_uses_open_icon(const std::string &state) {
@@ -114,13 +114,14 @@ struct LockCardCtx {
 
 inline std::string lock_state_label(const std::string &state) {
   if (state.empty()) return "--";
-  return sentence_cap_text(state);
+  if (state == "open") return espcontrol_i18n_key("state_open");
+  return espcontrol_i18n(sentence_cap_text(state));
 }
 
 inline bool lock_state_is_active(const std::string &state) {
   return state == "unlocked" || state == "unlocking" ||
-         state == "open" || state == "opening" || state == "jammed" ||
-         state == "unknown" || state == "unavailable";
+         state == "open" || state == "opening" ||
+         state == "jammed";
 }
 
 inline bool lock_state_uses_unlocked_icon(const std::string &state) {

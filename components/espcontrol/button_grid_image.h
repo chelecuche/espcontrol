@@ -1,5 +1,10 @@
 #pragma once
 
+#include "expanded_image_back_button.h"
+#include "lvgl_object_flags.h"
+
+#include "page_scene_selection.h"
+
 // Internal implementation detail for button_grid.h. Include button_grid.h from device YAML.
 
 #ifdef ESP_PLATFORM
@@ -14,10 +19,12 @@
 #include "cover_art.h"
 #include "../artwork_image/image_pipeline_policy.h"
 #include <cstring>
+#include <string_view>
 
 constexpr uint32_t IMAGE_CARD_STARTUP_RETRY_MS = 45000;
 constexpr uint32_t IMAGE_CARD_RETRY_INTERVAL_MS = 2000;
 constexpr uint32_t IMAGE_CARD_API_RETRY_INTERVAL_MS = 250;
+constexpr uint32_t IMAGE_CARD_ATTRIBUTE_REQUEST_TIMEOUT_MS = 10000;
 constexpr uint32_t IMAGE_CARD_MIN_REPEAT_REFRESH_MS = 30000;
 constexpr uint32_t IMAGE_CARD_MODAL_REFRESH_DELAY_MS = 1000;
 constexpr uint32_t IMAGE_CARD_MODAL_REQUEST_DELAY_MS = 100;
@@ -42,7 +49,6 @@ constexpr size_t IMAGE_CARD_MEMORY_HEADROOM_BYTES =
     esphome::artwork_image::IMAGE_PIPELINE_S3_PSRAM_HEADROOM_BYTES;
 constexpr size_t IMAGE_CARD_CONSTRAINED_INTERNAL_FREE_BYTES = 40 * 1024;
 constexpr size_t IMAGE_CARD_CONSTRAINED_INTERNAL_LARGEST_BYTES = 24 * 1024;
-constexpr lv_coord_t IMAGE_CARD_COMPACT_PORTRAIT_MODAL_BACK_BUTTON_REF_PX = 58;
 constexpr const char *IMAGE_CARD_LOADING_ICON = "\U000F02E9";
 
 struct ImageCardCtx {
@@ -64,6 +70,7 @@ struct ImageCardCtx {
   std::string cached_entity_id;
   std::string modal_source_url;
   std::string access_token;
+  std::string rejected_camera_token;
   std::function<void(espcontrol::DisplayTakeoverKind)> begin_display_takeover;
   std::function<void(espcontrol::DisplayTakeoverKind)> end_display_takeover;
   uint32_t retry_deadline_ms = 0;
@@ -82,8 +89,10 @@ struct ImageCardCtx {
   bool download_active = false;
   bool show_label = false;
   bool modal_fit = false;
+  uint32_t fit_background_color = 0;
   bool diagnostics_enabled = false;
   bool access_token_request_pending = false;
+  uint32_t access_token_request_started_ms = 0;
   bool camera_refresh_pending = false;
   bool scheduled_tile_request = false;
   espcontrol::camera::RefreshSchedule refresh_schedule;
@@ -128,6 +137,7 @@ struct ImageCardModalCache {
   std::string entity_id;
   std::string source_url;
   uint32_t cached_at_ms = 0;
+  uint32_t fit_background_color = 0;
   bool modal_fit = false;
   lv_timer_t *expiry_timer = nullptr;
   bool ready = false;
@@ -349,20 +359,6 @@ inline void image_card_log_diagnostics(ImageCardCtx *ctx, const char *stage,
 #endif
 }
 
-inline void image_card_style_modal_back_button(lv_obj_t *btn,
-                                               const ControlModalLayout &layout) {
-  if (!btn) return;
-  control_modal_style_translucent_chrome_button(btn);
-  if (!control_modal_uses_compact_portrait_tuning(layout)) return;
-
-  lv_coord_t size = control_modal_scaled_px(
-    IMAGE_CARD_COMPACT_PORTRAIT_MODAL_BACK_BUTTON_REF_PX, layout.short_side);
-  if (size <= layout.back_size) return;
-  lv_obj_set_size(btn, size, size);
-  lv_obj_set_style_radius(btn, size / 2, LV_PART_MAIN);
-  lv_obj_align(btn, LV_ALIGN_TOP_LEFT, layout.back_inset_x, layout.back_inset_y);
-}
-
 inline bool image_card_modal_active_for(ImageCardCtx *ctx) {
   ImageCardModalUi &ui = image_card_modal_ui();
   return ctx && ui.active == ctx && ui.overlay && ui.image_widget;
@@ -411,7 +407,7 @@ inline void image_card_set_widget_source(lv_obj_t *widget,
 #else
   lv_img_set_src(widget, image->get_lv_img_dsc());
 #endif
-  lv_obj_clear_flag(widget, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(widget, false);
   lv_obj_invalidate(widget);
 }
 
@@ -422,7 +418,7 @@ inline void image_card_clear_widget_source(lv_obj_t *widget) {
 #else
   lv_img_set_src(widget, nullptr);
 #endif
-  lv_obj_add_flag(widget, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(widget, true);
   lv_obj_invalidate(widget);
 }
 
@@ -439,12 +435,19 @@ inline void image_card_apply_corner_clip(lv_obj_t *obj, lv_coord_t radius) {
   lv_obj_set_style_clip_corner(obj, true, image_card_pressed_selector());
 }
 
-inline void image_card_apply_tile_image_align(lv_obj_t *widget) {
+inline esphome::artwork_image::ImageResizeMode image_card_tile_resize_mode(ImageCardCtx *ctx) {
+  return ctx && !ctx->media_artwork && ctx->modal_fit
+    ? esphome::artwork_image::ImageResizeMode::FIT
+    : esphome::artwork_image::ImageResizeMode::COVER;
+}
+
+inline void image_card_apply_tile_image_align(lv_obj_t *widget, bool fit = false) {
   if (!widget) return;
 #if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 4, 0)
-  lv_image_set_inner_align(widget, LV_IMAGE_ALIGN_COVER);
+  lv_image_set_inner_align(widget, fit ? LV_IMAGE_ALIGN_CONTAIN : LV_IMAGE_ALIGN_COVER);
 #else
   (void) widget;
+  (void) fit;
 #endif
 }
 
@@ -568,7 +571,7 @@ inline void image_card_set_loading_state(lv_obj_t *loading_widget, const char *t
   if (label) lv_label_set_display_text(label, espcontrol_i18n(text));
   image_card_set_configured_label_visible(loading_widget, false);
   image_card_refresh_loading_layout(loading_widget);
-  lv_obj_clear_flag(loading_widget, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(loading_widget, false);
   lv_obj_move_foreground(loading_widget);
   image_card_move_label_foreground(loading_widget);
   lv_obj_invalidate(loading_widget);
@@ -577,43 +580,48 @@ inline void image_card_set_loading_state(lv_obj_t *loading_widget, const char *t
 inline void image_card_set_loading_state(ImageCardCtx *ctx, const char *text,
                                          bool force = false) {
   if (!ctx || !ctx->loading_widget) return;
-  bool image_visible = ctx->widget && !lv_obj_has_flag(ctx->widget, LV_OBJ_FLAG_HIDDEN);
+  bool image_visible = ctx->widget && !espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(ctx->widget);
   if (image_visible && !force) return;
   image_card_set_loading_state(ctx->loading_widget, text);
 }
 
 inline void image_card_hide_loading(ImageCardCtx *ctx) {
   if (!ctx || !ctx->loading_widget) return;
-  lv_obj_add_flag(ctx->loading_widget, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->loading_widget, true);
   image_card_set_configured_label_visible(
     ctx->loading_widget, ctx->image_ready && ctx->show_label);
 }
 
 inline void image_card_hide(ImageCardCtx *ctx) {
   if (!ctx) return;
-  if (ctx->widget) lv_obj_add_flag(ctx->widget, LV_OBJ_FLAG_HIDDEN);
+  if (ctx->widget) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->widget, true);
 }
 
 inline void image_card_apply_media_overlay_tint(ImageCardCtx *ctx);
 
+inline bool image_card_media_artwork_visible(const ImageCardCtx *ctx) {
+  return ctx && ctx->widget && !espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(ctx->widget);
+}
+
 inline void image_card_sync_media_artwork_visibility(ImageCardCtx *ctx) {
   if (!ctx || !ctx->media_artwork || !ctx->widget) return;
   if (ctx->media_artwork_suppressed || !ctx->image_ready || !ctx->image) {
-    lv_obj_add_flag(ctx->widget, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->widget, true);
     if (ctx->media_overlay) {
-      lv_obj_add_flag(ctx->media_overlay, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->media_overlay, true);
     }
   } else {
     image_card_set_widget_source(ctx->widget, ctx->image);
-    lv_obj_clear_flag(ctx->widget, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->widget, false);
     lv_obj_move_background(ctx->widget);
     if (ctx->media_overlay) {
       image_card_apply_media_overlay_tint(ctx);
-      lv_obj_clear_flag(ctx->media_overlay, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->media_overlay, false);
       lv_obj_move_foreground(ctx->media_overlay);
     }
-    if (ctx->media_artwork_applied) ctx->media_artwork_applied();
   }
+  // Consumers also need to refresh their fallback when artwork is hidden.
+  if (ctx->media_artwork_applied) ctx->media_artwork_applied();
   lv_obj_invalidate(ctx->widget);
   if (ctx->btn) lv_obj_invalidate(ctx->btn);
   notify_dashboard_content_changed();
@@ -655,7 +663,8 @@ inline void image_card_clear_media_artwork(ImageCardCtx *ctx) {
   ctx->next_download_retry_ms = 0;
   ctx->last_download_completed_ms = 0;
   image_card_hide(ctx);
-  if (ctx->media_overlay) lv_obj_add_flag(ctx->media_overlay, LV_OBJ_FLAG_HIDDEN);
+  if (ctx->media_overlay) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->media_overlay, true);
+  if (ctx->media_artwork_applied) ctx->media_artwork_applied();
 }
 
 inline void image_card_layout_modal_loading(ImageCardCtx *ctx) {
@@ -690,7 +699,7 @@ inline void image_card_show_modal_loading(ImageCardCtx *ctx, const char *text) {
     lv_label_set_display_text(icon, IMAGE_CARD_LOADING_ICON);
     lv_label_set_display_text(label, espcontrol_i18n(text));
   }
-  lv_obj_clear_flag(ui.loading_widget, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.loading_widget, false);
   lv_obj_move_foreground(ui.loading_widget);
   if (ui.back_btn) lv_obj_move_foreground(ui.back_btn);
   lv_obj_invalidate(ui.loading_widget);
@@ -699,7 +708,7 @@ inline void image_card_show_modal_loading(ImageCardCtx *ctx, const char *text) {
 inline void image_card_hide_modal_loading(ImageCardCtx *ctx) {
   ImageCardModalUi &ui = image_card_modal_ui();
   if (!ctx || ui.active != ctx || !ui.loading_widget) return;
-  lv_obj_add_flag(ui.loading_widget, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.loading_widget, true);
   if (ui.back_btn) lv_obj_move_foreground(ui.back_btn);
 }
 
@@ -860,7 +869,7 @@ inline void image_card_apply_downloaded(ImageCardCtx *ctx) {
     image_card_sync_media_artwork_visibility(ctx);
   } else {
     image_card_set_widget_source(ctx->widget, ctx->image);
-    lv_obj_clear_flag(ctx->widget, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->widget, false);
     lv_obj_move_background(ctx->widget);
     lv_obj_invalidate(ctx->widget);
     if (ctx->btn) lv_obj_invalidate(ctx->btn);
@@ -955,11 +964,12 @@ inline void image_card_apply_modal_downloaded(ImageCardCtx *ctx) {
   cache.entity_id = ctx->entity_id;
   cache.source_url = ctx->modal_source_url;
   cache.modal_fit = ctx->modal_fit;
+  cache.fit_background_color = ctx->fit_background_color;
   cache.cached_at_ms = esphome::millis();
   cache.ready = true;
   // A successful expanded image must also recover the hidden tile after close.
   if (!ctx->media_artwork && (ctx->camera_download_errors != 0 ||
-      (ctx->widget && lv_obj_has_flag(ctx->widget, LV_OBJ_FLAG_HIDDEN)))) {
+      (ctx->widget && espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(ctx->widget)))) {
     ctx->next_download_retry_ms = esphome::millis() + IMAGE_CARD_MODAL_REFRESH_DELAY_MS;
   }
   ctx->camera_download_errors = 0;
@@ -994,6 +1004,11 @@ inline void image_card_handle_modal_download_error(ImageCardCtx *ctx) {
   }
 }
 
+inline bool image_card_context_visible_on_active_screen(ImageCardCtx *ctx);
+
+inline void image_card_reject_camera_token(ImageCardCtx *ctx, int status,
+                                           const std::string &url);
+
 inline void image_card_bind_callbacks(ImageCardCtx *ctx) {
   if (!ctx || !ctx->image) return;
   auto *bound_image = ctx->image;
@@ -1006,11 +1021,29 @@ inline void image_card_bind_callbacks(ImageCardCtx *ctx) {
   }
   if (image_changed || !bound_image->has_on_error_callbacks()) {
     bound_image->add_on_error_callback([ctx, bound_image]() {
-      if (ctx->image == bound_image && !image_card_pipeline_suspended())
+      if (ctx->image == bound_image && !image_card_pipeline_suspended()) {
         image_card_handle_download_error(ctx);
+        image_card_reject_camera_token(ctx, bound_image->get_last_http_status(), bound_image->get_url());
+      }
     });
   }
   ctx->callbacks_bound_image = bound_image;
+  bound_image->set_animation_callbacks([ctx, bound_image]() {
+    return ctx->image == bound_image && ctx->active && !image_card_pipeline_suspended() &&
+           !image_card_modal_ui().active && ctx->widget &&
+           !espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(ctx->widget) &&
+           image_card_context_visible_on_active_screen(ctx);
+  }, [ctx, bound_image]() {
+    if (ctx->image == bound_image && ctx->widget) lv_obj_invalidate(ctx->widget);
+  }, [ctx, bound_image]() {
+    // Covering a card with a modal does not move it to another page. Also
+    // admit newly loaded cards before their image widget is made visible.
+    if (ctx->image != bound_image || !ctx->active || !ctx->btn ||
+        espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(ctx->btn)) return false;
+    auto *screen = ctx->btn;
+    while (lv_obj_get_parent(screen)) screen = lv_obj_get_parent(screen);
+    return screen == lv_scr_act();
+  });
 }
 
 inline void image_card_bind_modal_callbacks(
@@ -1018,6 +1051,16 @@ inline void image_card_bind_modal_callbacks(
   static esphome::artwork_image::ArtworkImage *bound_image = nullptr;
   if (!modal_image || bound_image == modal_image) return;
   bound_image = modal_image;
+  modal_image->set_animation_callbacks([modal_image]() {
+    auto *ctx = image_card_modal_ui().active;
+    return ctx && ctx->modal_image == modal_image && !image_card_pipeline_suspended() &&
+           control_modal_active().kind == ControlModalKind::IMAGE_CARD &&
+           image_card_modal_ui().image_widget &&
+           !espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(image_card_modal_ui().image_widget);
+  }, []() {
+    auto *widget = image_card_modal_ui().image_widget;
+    if (widget) lv_obj_invalidate(widget);
+  });
   modal_image->add_on_finished_callback([modal_image](bool) {
     ImageCardCtx *ctx = image_card_modal_ui().active;
     if (ctx && ctx->modal_image == modal_image && !image_card_pipeline_suspended())
@@ -1025,8 +1068,10 @@ inline void image_card_bind_modal_callbacks(
   });
   modal_image->add_on_error_callback([modal_image]() {
     ImageCardCtx *ctx = image_card_modal_ui().active;
-    if (ctx && ctx->modal_image == modal_image && !image_card_pipeline_suspended())
+    if (ctx && ctx->modal_image == modal_image && !image_card_pipeline_suspended()) {
       image_card_handle_modal_download_error(ctx);
+      image_card_reject_camera_token(ctx, modal_image->get_last_http_status(), modal_image->get_url());
+    }
   });
 }
 
@@ -1078,6 +1123,7 @@ inline void reset_image_card_pool(const GridConfig &cfg) {
     contexts[i].base_url.clear();
     contexts[i].base_url_provider = nullptr;
     contexts[i].access_token.clear();
+    contexts[i].rejected_camera_token.clear();
     contexts[i].begin_display_takeover = nullptr;
     contexts[i].end_display_takeover = nullptr;
     contexts[i].retry_deadline_ms = 0;
@@ -1097,6 +1143,7 @@ inline void reset_image_card_pool(const GridConfig &cfg) {
     contexts[i].modal_fit = false;
     contexts[i].diagnostics_enabled = false;
     contexts[i].access_token_request_pending = false;
+    contexts[i].access_token_request_started_ms = 0;
     contexts[i].camera_refresh_pending = false;
     contexts[i].refresh_schedule = {};
     contexts[i].scheduled_tile_request = false;
@@ -1192,22 +1239,6 @@ inline bool image_card_position_widget(lv_obj_t *btn, lv_obj_t *widget,
   return true;
 }
 
-inline void image_card_apply_widget_geometry(lv_obj_t *btn, lv_obj_t *widget,
-                                             esphome::artwork_image::ArtworkImage *image,
-                                             lv_coord_t target_width_override = 0) {
-  if (!image) return;
-  lv_coord_t width = 0;
-  lv_coord_t height = 0;
-  if (!image_card_position_widget(btn, widget, &width, &height)) return;
-  lv_coord_t target_width = target_width_override > 0 ? target_width_override : width;
-  image_card_apply_tile_image_align(widget);
-  lv_obj_t *loading = image_card_loading_widget(widget);
-  image_card_position_widget(btn, loading);
-  image_card_refresh_loading_layout(loading);
-  image->set_target_size(target_width, height);
-  image->set_resize_mode(esphome::artwork_image::ImageResizeMode::COVER);
-}
-
 inline lv_coord_t image_card_media_artwork_target_width(ImageCardCtx *ctx, lv_coord_t width) {
   if (!ctx || !ctx->media_artwork || width <= 0) return width;
   int percent = normalize_width_compensation_percent(ctx->media_artwork_width_compensation_percent);
@@ -1238,12 +1269,14 @@ inline void image_card_apply_context_widget_geometry(ImageCardCtx *ctx) {
   lv_coord_t width = 0;
   lv_coord_t height = 0;
   if (!image_card_position_context_widget(ctx, &width, &height)) return;
-  image_card_apply_tile_image_align(ctx->widget);
+  const auto resize_mode = image_card_tile_resize_mode(ctx);
+  image_card_apply_tile_image_align(ctx->widget, resize_mode == esphome::artwork_image::ImageResizeMode::FIT);
   lv_obj_t *loading = image_card_loading_widget(ctx->widget);
   image_card_position_widget(ctx->btn, loading);
   image_card_refresh_loading_layout(loading);
   ctx->image->set_target_size(image_card_media_artwork_target_width(ctx, width), height);
-  ctx->image->set_resize_mode(esphome::artwork_image::ImageResizeMode::COVER);
+  ctx->image->set_fit_background_color(ctx->fit_background_color);
+  ctx->image->set_resize_mode(resize_mode);
 }
 
 inline void image_card_reset_resized_tile(ImageCardCtx *ctx) {
@@ -1256,15 +1289,38 @@ inline void image_card_reset_resized_tile(ImageCardCtx *ctx) {
   image_card_set_loading_state(ctx, "Loading", true);
 }
 
+inline bool image_card_reset_cached_tile_if_changed(
+    ImageCardCtx *ctx, int previous_width, int previous_height,
+    esphome::artwork_image::ImageResizeMode previous_mode,
+    uint32_t previous_fit_background_color) {
+  if (!ctx || !ctx->image || !ctx->image_ready) return false;
+  if (!esphome::artwork_image::image_pipeline_cached_target_changed(
+        true, previous_width, previous_height,
+        ctx->image->get_fixed_width(), ctx->image->get_fixed_height()) &&
+      previous_mode == ctx->image->get_resize_mode() &&
+      (ctx->image->get_resize_mode() != esphome::artwork_image::ImageResizeMode::FIT ||
+       previous_fit_background_color == ctx->fit_background_color)) return false;
+  // Rebuild the fitted buffer so its letterboxed pixels use the current card
+  // surface color instead of preserving the previous decode's background.
+  image_card_reset_resized_tile(ctx);
+  ctx->last_download_completed_ms = 0;
+  return true;
+}
+
 inline void image_card_refresh_tile_geometry(ImageCardCtx *ctx) {
   if (!ctx || !ctx->image) return;
   int previous_width = ctx->image->get_fixed_width();
   int previous_height = ctx->image->get_fixed_height();
+  const auto previous_mode = ctx->image->get_resize_mode();
+  const uint32_t previous_fit_background_color = ctx->image->get_fit_background_color();
   image_card_apply_context_widget_geometry(ctx);
-  int current_width = ctx->image->get_fixed_width();
-  int current_height = ctx->image->get_fixed_height();
+  const int current_width = ctx->image->get_fixed_width();
+  const int current_height = ctx->image->get_fixed_height();
   if (current_width <= 0 || current_height <= 0 ||
-      (current_width == previous_width && current_height == previous_height) ||
+      (current_width == previous_width && current_height == previous_height &&
+       previous_mode == ctx->image->get_resize_mode() &&
+       (ctx->image->get_resize_mode() != esphome::artwork_image::ImageResizeMode::FIT ||
+        previous_fit_background_color == ctx->fit_background_color)) ||
       ctx->source_url.empty()) {
     return;
   }
@@ -1322,7 +1378,8 @@ inline bool image_card_modal_cache_matches(ImageCardCtx *ctx) {
   ImageCardModalCache &cache = image_card_modal_cache();
   return esphome::artwork_image::image_pipeline_modal_cache_matches(
       cache.ready && cache.modal_fit == ctx->modal_fit, cache.image == ctx->modal_image,
-      cache.entity_id == ctx->entity_id, cache.source_url == ctx->source_url,
+      cache.entity_id == ctx->entity_id, cache.source_url == ctx->source_url &&
+        cache.fit_background_color == ctx->fit_background_color,
       image_card_constrained_memory_profile(), image_card_modal_cache_expired());
 }
 
@@ -1341,7 +1398,7 @@ inline void image_card_show_modal_image(ImageCardCtx *ctx,
   if (!image_card_apply_modal_geometry(ctx, image)) return;
   image_card_set_widget_source(ui.image_widget, image);
   lv_obj_move_background(ui.image_widget);
-  if (ui.loading_widget && !lv_obj_has_flag(ui.loading_widget, LV_OBJ_FLAG_HIDDEN)) {
+  if (ui.loading_widget && !espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(ui.loading_widget)) {
     lv_obj_move_foreground(ui.loading_widget);
   }
   if (ui.back_btn) lv_obj_move_foreground(ui.back_btn);
@@ -1378,22 +1435,22 @@ inline void image_card_apply_active_geometry(ImageCardCtx *ctx) {
   image_card_apply_context_widget_geometry(ctx);
 }
 
-inline void setup_image_card(BtnSlot &s) {
-  lv_obj_clear_flag(s.btn, LV_OBJ_FLAG_HIDDEN);
-  lv_obj_clear_flag(s.btn, LV_OBJ_FLAG_CLICKABLE);
+inline void setup_image_card(BtnSlot &s, const CardPalette &palette) {
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.btn, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(s.btn, false);
   clear_push_button_transition(s.btn);
-  if (s.icon_lbl) lv_obj_add_flag(s.icon_lbl, LV_OBJ_FLAG_HIDDEN);
-  if (s.sensor_container) lv_obj_add_flag(s.sensor_container, LV_OBJ_FLAG_HIDDEN);
-  if (s.text_lbl) lv_obj_add_flag(s.text_lbl, LV_OBJ_FLAG_HIDDEN);
-  if (s.subpage_lbl) lv_obj_add_flag(s.subpage_lbl, LV_OBJ_FLAG_HIDDEN);
+  if (s.icon_lbl) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.icon_lbl, true);
+  if (s.sensor_container) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.sensor_container, true);
+  if (s.text_lbl) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.text_lbl, true);
+  if (s.subpage_lbl) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.subpage_lbl, true);
 #if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 4, 0)
   lv_obj_t *img = lv_image_create(s.btn);
 #else
   lv_obj_t *img = lv_img_create(s.btn);
 #endif
-  lv_obj_add_flag(img, LV_OBJ_FLAG_HIDDEN);
-  lv_obj_clear_flag(img, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_clear_flag(img, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(img, true);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(img, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(img, false);
   lv_obj_set_style_pad_all(img, 0, LV_PART_MAIN);
   lv_obj_set_style_border_width(img, 0, LV_PART_MAIN);
   lv_obj_set_style_bg_opa(img, LV_OPA_TRANSP, LV_PART_MAIN);
@@ -1401,27 +1458,34 @@ inline void setup_image_card(BtnSlot &s) {
 
   lv_obj_t *loading = lv_obj_create(s.btn);
   lv_obj_set_size(loading, lv_pct(100), lv_pct(100));
-  lv_obj_set_style_bg_color(loading, lv_color_hex(TERTIARY_GREY), LV_PART_MAIN);
+  const uint32_t loading_background = palette.custom_background
+    ? palette.off_val : theme_display_color(current_theme().surface_secondary);
+  const uint32_t loading_text = palette.custom_background
+    ? display_text_color_for_bg(loading_background) : current_theme().text_primary;
+  theme_set_content_background(loading, palette.custom_background);
+  lv_obj_set_style_bg_color(loading, lv_color_hex(loading_background), LV_PART_MAIN);
   lv_obj_set_style_bg_opa(loading, LV_OPA_COVER, LV_PART_MAIN);
   lv_obj_set_style_border_width(loading, 0, LV_PART_MAIN);
   lv_obj_set_style_shadow_width(loading, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(loading, 0, LV_PART_MAIN);
   lv_obj_set_layout(loading, 0);
-  lv_obj_clear_flag(loading, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_clear_flag(loading, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(loading, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(loading, false);
 
   lv_obj_t *loading_icon = lv_label_create(loading);
   const lv_font_t *loading_icon_font = image_card_icon_font_for_slot(s);
   const lv_font_t *loading_label_font = image_card_label_font_for_slot(s);
   image_card_apply_loading_fonts(loading, loading_icon_font, loading_label_font);
-  lv_obj_set_style_text_color(loading_icon, lv_color_hex(DARK_TEXT_PRIMARY), LV_PART_MAIN);
+  if (palette.custom_background) theme_set_content_foreground(loading_icon);
+  lv_obj_set_style_text_color(loading_icon, lv_color_hex(loading_text), LV_PART_MAIN);
   lv_obj_set_style_text_opa(loading_icon, LV_OPA_COVER, LV_PART_MAIN);
   lv_label_set_display_text(loading_icon, IMAGE_CARD_LOADING_ICON);
   apply_icon_width_compensation(loading_icon);
 
   lv_obj_t *loading_label = lv_label_create(loading);
   image_card_apply_loading_fonts(loading, loading_icon_font, loading_label_font);
-  lv_obj_set_style_text_color(loading_label, lv_color_hex(DARK_TEXT_PRIMARY), LV_PART_MAIN);
+  if (palette.custom_background) theme_set_content_foreground(loading_label);
+  lv_obj_set_style_text_color(loading_label, lv_color_hex(loading_text), LV_PART_MAIN);
   lv_obj_set_style_text_opa(loading_label, LV_OPA_COVER, LV_PART_MAIN);
   lv_obj_set_style_text_align(loading_label, LV_TEXT_ALIGN_LEFT, LV_PART_MAIN);
   lv_label_set_display_text(loading_label, espcontrol_i18n("Loading"));
@@ -1512,13 +1576,13 @@ inline void image_card_set_configured_label_visible(lv_obj_t *loading_widget,
   if (!label || !btn) return;
   lv_obj_t *shadow = image_card_label_shadow(label, btn);
   if (visible) {
-    if (shadow) lv_obj_clear_flag(shadow, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(label, LV_OBJ_FLAG_HIDDEN);
+    if (shadow) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(shadow, false);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(label, false);
     image_card_align_label_stack(label, btn,
       static_cast<lv_obj_t *>(lv_obj_get_user_data(label)));
   } else {
-    if (shadow) lv_obj_add_flag(shadow, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(label, LV_OBJ_FLAG_HIDDEN);
+    if (shadow) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(shadow, true);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(label, true);
   }
 }
 
@@ -1526,7 +1590,7 @@ inline void image_card_move_label_foreground(lv_obj_t *loading_widget) {
   if (!loading_widget) return;
   lv_obj_t *label = static_cast<lv_obj_t *>(lv_obj_get_user_data(loading_widget));
   lv_obj_t *btn = lv_obj_get_parent(loading_widget);
-  if (!label || !btn || lv_obj_has_flag(label, LV_OBJ_FLAG_HIDDEN)) return;
+  if (!label || !btn || espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(label)) return;
   lv_obj_t *shadow = image_card_label_shadow(label, btn);
   if (shadow) lv_obj_move_foreground(shadow);
   lv_obj_move_foreground(label);
@@ -1581,10 +1645,10 @@ inline void image_card_configure_label(BtnSlot &s, const ParsedCfg &p) {
   if (!s.text_lbl) return;
   if (!image_card_label_enabled(p)) {
     image_card_delete_label_shadow(s.text_lbl, s.btn);
-    lv_obj_add_flag(s.text_lbl, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.text_lbl, true);
     return;
   }
-  lv_obj_clear_flag(s.text_lbl, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.text_lbl, false);
   lv_obj_set_style_bg_opa(s.text_lbl, LV_OPA_TRANSP, LV_PART_MAIN);
   lv_obj_set_style_radius(s.text_lbl, 0, LV_PART_MAIN);
   lv_label_set_long_mode(s.text_lbl, LV_LABEL_LONG_WRAP);
@@ -1612,7 +1676,7 @@ inline void image_card_configure_label(BtnSlot &s, const ParsedCfg &p) {
 inline void image_card_configure_icon(BtnSlot &s, const ParsedCfg &p) {
   if (!s.icon_lbl) return;
   if (!image_card_icon_enabled(p)) {
-    lv_obj_add_flag(s.icon_lbl, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.icon_lbl, true);
     return;
   }
   const char *glyph = find_icon(
@@ -1623,12 +1687,12 @@ inline void image_card_configure_icon(BtnSlot &s, const ParsedCfg &p) {
     : nullptr;
   lv_obj_t *loading_icon = image_card_loading_icon(image_card_loading_widget(widget));
   if (loading_icon) lv_label_set_display_text(loading_icon, glyph);
-  lv_obj_clear_flag(s.icon_lbl, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.icon_lbl, false);
   image_card_align_icon(s.icon_lbl, s.btn);
 }
 
 inline std::string image_card_join_url(const std::string &base, const std::string &path) {
-  if (path.empty() || path == "unknown" || path == "unavailable") return "";
+  if (path.empty() || path == "unknown" || path == "unavailable" || path == "None") return "";
   if (path.rfind("http://", 0) == 0 || path.rfind("https://", 0) == 0) return path;
   if (base.empty() || path[0] != '/') return "";
   return base + path;
@@ -1667,7 +1731,8 @@ inline bool image_card_valid_access_token(const std::string &token) {
   return !token.empty() && token != "unknown" && token != "unavailable";
 }
 
-inline bool image_card_query_has_param(const std::string &url, const std::string &param) {
+inline bool image_card_query_has_param(const std::string &url, const std::string &param,
+                                       std::string_view *value = nullptr) {
   size_t query = url.find('?');
   if (query == std::string::npos) return false;
   size_t fragment = url.find('#', query + 1);
@@ -1680,11 +1745,47 @@ inline bool image_card_query_has_param(const std::string &url, const std::string
     if (eq != std::string::npos && eq < next &&
         eq - pos == param.size() &&
         url.compare(pos, param.size(), param) == 0) {
+      if (value) *value = std::string_view(url).substr(eq + 1, next - eq - 1);
       return true;
     }
     pos = next + 1;
   }
   return false;
+}
+
+inline std::string_view image_card_camera_proxy_token(const ImageCardCtx *ctx,
+                                                      const std::string &url) {
+  if (ctx->media_artwork || ctx->entity_id.rfind("camera.", 0) != 0) return {};
+  const size_t scheme = url.find("://");
+  if (scheme == std::string::npos) return {};
+  const size_t path = url.find('/', scheme + 3);
+  const size_t query = url.find('?', path);
+  if (query == std::string::npos ||
+      url.compare(path, query - path, image_card_entity_proxy_path(ctx->entity_id)) != 0) return {};
+  std::string_view token;
+  image_card_query_has_param(url, "token", &token);
+  return token;
+}
+
+inline bool image_card_uses_rejected_camera_token(const ImageCardCtx *ctx, const std::string &url) {
+  return !ctx->rejected_camera_token.empty() &&
+         image_card_camera_proxy_token(ctx, url) == ctx->rejected_camera_token;
+}
+
+inline void image_card_reject_camera_token(ImageCardCtx *ctx, int status,
+                                           const std::string &url) {
+  if (status != 401 || !ctx->active) return;
+  const auto token = image_card_camera_proxy_token(ctx, url);
+  if (token.empty()) return;
+
+  // Tile and expanded requests use different sizes but share the same token.
+  // Remove the rejected source from both retry paths and ignore retained copies.
+  ctx->rejected_camera_token.assign(token);
+  if (image_card_uses_rejected_camera_token(ctx, ctx->source_url)) {
+    ctx->source_url.clear();
+    ctx->next_download_retry_ms = 0;
+  }
+  ha_schedule_metadata_refresh(ctx->entity_id, {"entity_picture"}, HA_SUBSCRIPTION_SCOPE_DEFAULT);
 }
 
 inline std::string image_card_append_query_param(const std::string &url,
@@ -1797,16 +1898,46 @@ inline void image_card_schedule_picture_retry(ImageCardCtx *ctx, uint32_t delay_
   ctx->next_picture_retry_ms = esphome::millis() + delay_ms;
 }
 
+inline bool image_card_access_token_request_expired(const ImageCardCtx *ctx,
+                                                     uint32_t now = esphome::millis()) {
+  return ctx && ctx->access_token_request_pending &&
+      now - ctx->access_token_request_started_ms >=
+          IMAGE_CARD_ATTRIBUTE_REQUEST_TIMEOUT_MS;
+}
+
+// Keep a short startup grace period, then stop leaving an empty card in a
+// permanent loading state while Home Assistant state/attributes are missing.
+// A previously loaded image stays visible during transient API outages.
+inline void image_card_wait_for_picture(ImageCardCtx *ctx) {
+  if (!ctx || !ctx->active) return;
+  if (ctx->camera_entity_unavailable) {
+    image_card_show_camera_unavailable(ctx);
+    return;
+  }
+  image_card_schedule_picture_retry(ctx, IMAGE_CARD_RETRY_INTERVAL_MS);
+  if (ctx->image_ready) {
+    image_card_hide_loading(ctx);
+    return;
+  }
+  if (image_card_startup_retry_active(ctx)) {
+    image_card_set_loading_state(ctx, "Loading", true);
+  } else {
+    image_card_hide(ctx);
+    image_card_set_loading_state(ctx, "Unavailable", true);
+  }
+}
+
 inline void image_card_request_picture(ImageCardCtx *ctx) {
   if (!ctx || !ctx->active || ctx->entity_id.empty() ||
       image_card_pipeline_suspended()) return;
+  if (ctx->camera_entity_unavailable) {
+    image_card_show_camera_unavailable(ctx);
+    return;
+  }
   image_card_log_diagnostics(ctx, "picture-request");
   if (!ha_api_connected()) {
     image_card_log_diagnostics(ctx, "picture-waiting-ha-api");
-    if (image_card_startup_retry_active(ctx)) {
-      image_card_schedule_picture_retry(ctx, IMAGE_CARD_RETRY_INTERVAL_MS);
-      image_card_set_loading_state(ctx, "Loading", true);
-    }
+    image_card_wait_for_picture(ctx);
     return;
   }
   const std::string entity_id = ctx->entity_id;
@@ -1814,8 +1945,7 @@ inline void image_card_request_picture(ImageCardCtx *ctx) {
   if (!proxy_path.empty()) {
     if (image_card_base_url(ctx).empty()) {
       image_card_log_diagnostics(ctx, "picture-waiting-base-url");
-      image_card_schedule_picture_retry(ctx, IMAGE_CARD_RETRY_INTERVAL_MS);
-      image_card_set_loading_state(ctx, "Loading", true);
+      image_card_wait_for_picture(ctx);
       return;
     }
     if (image_card_valid_access_token(ctx->access_token)) {
@@ -1824,13 +1954,19 @@ inline void image_card_request_picture(ImageCardCtx *ctx) {
       return;
     }
     if (ctx->access_token_request_pending) {
-      image_card_log_diagnostics(ctx, "picture-waiting-token-request");
-      image_card_schedule_picture_retry(ctx, IMAGE_CARD_RETRY_INTERVAL_MS);
-      image_card_set_loading_state(ctx, "Loading", true);
-      return;
+      if (!image_card_access_token_request_expired(ctx)) {
+        image_card_log_diagnostics(ctx, "picture-waiting-token-request");
+        image_card_wait_for_picture(ctx);
+        return;
+      }
+      ESP_LOGW("image_card", "Timed out waiting for access token for %s",
+               ctx->entity_id.c_str());
+      ctx->access_token_request_pending = false;
+      ctx->access_token_request_started_ms = 0;
     }
     const uint32_t generation = ha_subscription_generation();
     ctx->access_token_request_pending = true;
+    ctx->access_token_request_started_ms = esphome::millis();
     bool requested = ha_read_retained_attribute(
       entity_id,
       std::string("access_token"),
@@ -1838,26 +1974,27 @@ inline void image_card_request_picture(ImageCardCtx *ctx) {
         [ctx, entity_id, generation, proxy_path](esphome::StringRef token_ref) {
           if (!image_card_context_current(ctx, entity_id, generation)) return;
           ctx->access_token_request_pending = false;
+          ctx->access_token_request_started_ms = 0;
           std::string token = string_ref_limited(token_ref, 512);
           if (!image_card_valid_access_token(token)) {
             ctx->access_token.clear();
             image_card_log_diagnostics(ctx, "picture-waiting-token");
-            image_card_schedule_picture_retry(ctx, IMAGE_CARD_RETRY_INTERVAL_MS);
-            image_card_set_loading_state(ctx, "Loading", true);
+            image_card_wait_for_picture(ctx);
             return;
           }
           ctx->access_token = token;
           std::string authed_path = image_card_proxy_path_with_token(proxy_path, token);
           image_card_handle_picture(ctx, esphome::StringRef(authed_path));
-        })
+        }),
+      ctx
     );
     if (!requested) {
       ctx->access_token_request_pending = false;
+      ctx->access_token_request_started_ms = 0;
       image_card_log_diagnostics(ctx, "picture-attribute-request-queued");
-      image_card_schedule_picture_retry(
-        ctx,
-        ha_api_connected() ? IMAGE_CARD_API_RETRY_INTERVAL_MS : IMAGE_CARD_RETRY_INTERVAL_MS);
-      image_card_set_loading_state(ctx, "Loading", true);
+      image_card_wait_for_picture(ctx);
+    } else {
+      image_card_wait_for_picture(ctx);
     }
     return;
   }
@@ -1870,7 +2007,7 @@ inline void image_card_request_picture(ImageCardCtx *ctx) {
         [ctx, entity_id, generation](esphome::StringRef picture) {
           if (!image_card_context_current(ctx, entity_id, generation)) return;
           std::string local = string_ref_limited(picture, 4096);
-          if (!local.empty() && local != "unknown" && local != "unavailable") {
+          if (!local.empty() && local != "unknown" && local != "unavailable" && local != "None") {
             ctx->pending_fallback_picture.clear();
             image_card_handle_picture(ctx, picture);
             return;
@@ -1888,12 +2025,18 @@ inline void image_card_request_picture(ImageCardCtx *ctx) {
               [ctx, entity_id, generation](esphome::StringRef fallback_picture) {
                 if (!image_card_context_current(ctx, entity_id, generation)) return;
                 image_card_handle_picture(ctx, fallback_picture);
-              })
+              }),
+            ctx
           );
           if (!fallback_requested) image_card_handle_picture(ctx, picture);
-        })
+          else image_card_wait_for_picture(ctx);
+        }),
+      ctx
     );
-    if (requested_local) return;
+    if (requested_local) {
+      image_card_wait_for_picture(ctx);
+      return;
+    }
   }
   const uint32_t generation = ha_subscription_generation();
   bool requested = ha_read_retained_attribute(
@@ -1908,15 +2051,16 @@ inline void image_card_request_picture(ImageCardCtx *ctx) {
           return;
         }
         image_card_handle_picture(ctx, picture);
-      })
+      }),
+    ctx
   );
   if (!requested && (ha_api_connected() || image_card_startup_retry_active(ctx))) {
     ESP_LOGD("image_card", "Queued entity_picture retry for %s: connected=%d state_connected=%d",
              entity_id.c_str(), ha_api_connected(), ha_api_state_connected());
     image_card_log_diagnostics(ctx, "picture-retry-queued");
-    image_card_schedule_picture_retry(
-      ctx,
-      ha_api_connected() ? IMAGE_CARD_API_RETRY_INTERVAL_MS : IMAGE_CARD_RETRY_INTERVAL_MS);
+    image_card_wait_for_picture(ctx);
+  } else if (requested) {
+    image_card_wait_for_picture(ctx);
   }
 }
 
@@ -1931,6 +2075,7 @@ inline void subscribe_image_card_access_token(ImageCardCtx *ctx,
       [ctx, entity_id, generation](esphome::StringRef token_ref) {
         if (!image_card_context_current(ctx, entity_id, generation)) return;
         ctx->access_token_request_pending = false;
+        ctx->access_token_request_started_ms = 0;
         std::string token = string_ref_limited(token_ref, 512);
         if (!image_card_valid_access_token(token)) {
           ctx->access_token.clear();
@@ -2047,8 +2192,7 @@ inline void image_card_request_source_url(ImageCardCtx *ctx, bool source_changed
   }
   lv_coord_t width = 0;
   lv_coord_t height = 0;
-  esphome::artwork_image::ImageResizeMode resize_mode =
-    esphome::artwork_image::ImageResizeMode::COVER;
+  const auto resize_mode = image_card_tile_resize_mode(ctx);
   if (!image_card_position_context_widget(ctx, &width, &height)) return;
   lv_coord_t decode_width = image_card_media_artwork_target_width(ctx, width);
   lv_coord_t decode_height = height;
@@ -2128,6 +2272,7 @@ inline bool image_card_request_modal_source_url(ImageCardCtx *ctx) {
   ctx->modal_url = image_card_sized_url(ctx->source_url, width, height);
   ctx->modal_source_url = ctx->source_url;
   ctx->modal_image->set_target_size(width, height);
+  ctx->modal_image->set_fit_background_color(ctx->fit_background_color);
   ctx->modal_image->set_resize_mode(
     ctx->modal_fit ? esphome::artwork_image::ImageResizeMode::FIT
                    : esphome::artwork_image::ImageResizeMode::COVER);
@@ -2154,8 +2299,8 @@ inline void image_card_modal_request_timer_cb(lv_timer_t *timer) {
   ImageCardCtx *ctx = static_cast<ImageCardCtx *>(lv_timer_get_user_data(timer));
   if (ui.request_timer == timer) ui.request_timer = nullptr;
   lv_timer_del(timer);
-  if (!ctx || !image_card_modal_active_for(ctx) || !image_card_context_on_active_screen(ctx) ||
-      !ha_api_state_connected()) return;
+  if (!ctx || ctx->source_url.empty() || !image_card_modal_active_for(ctx) ||
+      !image_card_context_on_active_screen(ctx) || !ha_api_state_connected()) return;
   if (!image_card_request_modal_source_url(ctx)) {
     image_card_handle_modal_download_error(ctx);
   }
@@ -2175,6 +2320,10 @@ inline bool image_card_queue_modal_source_request(ImageCardCtx *ctx) {
     return false;
   }
   if (!image_card_context_on_active_screen(ctx) || !ha_api_state_connected()) return false;
+  // The expanded view needs its own image and fit mode. A scheduled tile
+  // download shares this refresh clock and would otherwise block that request,
+  // leaving the already-cropped tile preview on screen indefinitely.
+  image_card_cancel_scheduled_tile_request(ctx);
   if (ctx->refresh_schedule.in_flight) return true;
   ImageCardModalUi &ui = image_card_modal_ui();
   if (ui.request_timer) return true;
@@ -2333,7 +2482,7 @@ inline void image_card_open_modal(ImageCardCtx *ctx) {
   image_card_log_diagnostics(ctx, "modal-display-takeover-began");
   image_card_style_modal_back_button(ui.back_btn, shell.layout);
 
-  lv_obj_set_style_bg_color(ui.panel, lv_color_hex(DARK_OVERLAY), LV_PART_MAIN);
+  lv_obj_set_style_bg_color(ui.panel, lv_color_hex(current_theme().overlay), LV_PART_MAIN);
   lv_obj_set_style_bg_opa(ui.panel, LV_OPA_COVER, LV_PART_MAIN);
   lv_obj_set_style_clip_corner(ui.panel, true, LV_PART_MAIN);
 
@@ -2346,8 +2495,8 @@ inline void image_card_open_modal(ImageCardCtx *ctx) {
     image_card_abort_modal_open(ctx, "image widget setup failed");
     return;
   }
-  lv_obj_clear_flag(ui.image_widget, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_clear_flag(ui.image_widget, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(ui.image_widget, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(ui.image_widget, false);
   lv_obj_set_style_pad_all(ui.image_widget, 0, LV_PART_MAIN);
   lv_obj_set_style_border_width(ui.image_widget, 0, LV_PART_MAIN);
   lv_obj_set_style_bg_opa(ui.image_widget, LV_OPA_TRANSP, LV_PART_MAIN);
@@ -2357,15 +2506,15 @@ inline void image_card_open_modal(ImageCardCtx *ctx) {
     image_card_abort_modal_open(ctx, "loading widget setup failed");
     return;
   }
-  lv_obj_set_style_bg_color(ui.loading_widget, lv_color_hex(SECONDARY_GREY), LV_PART_MAIN);
+  lv_obj_set_style_bg_color(ui.loading_widget, lv_color_hex(theme_display_color(current_theme().surface_primary)), LV_PART_MAIN);
   lv_obj_set_style_bg_opa(ui.loading_widget, LV_OPA_70, LV_PART_MAIN);
-  lv_obj_set_style_border_color(ui.loading_widget, lv_color_hex(DARK_BORDER), LV_PART_MAIN);
+  lv_obj_set_style_border_color(ui.loading_widget, lv_color_hex(theme_display_color(current_theme().border)), LV_PART_MAIN);
   lv_obj_set_style_border_width(ui.loading_widget, 1, LV_PART_MAIN);
   lv_obj_set_style_shadow_width(ui.loading_widget, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(ui.loading_widget, 0, LV_PART_MAIN);
-  lv_obj_clear_flag(ui.loading_widget, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_clear_flag(ui.loading_widget, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_add_flag(ui.loading_widget, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(ui.loading_widget, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(ui.loading_widget, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.loading_widget, true);
 
   lv_obj_t *loading_icon = lv_label_create(ui.loading_widget);
   if (!loading_icon) {
@@ -2373,7 +2522,7 @@ inline void image_card_open_modal(ImageCardCtx *ctx) {
     return;
   }
   if (ctx->icon_font) lv_obj_set_style_text_font(loading_icon, ctx->icon_font, LV_PART_MAIN);
-  lv_obj_set_style_text_color(loading_icon, lv_color_hex(DARK_TEXT_PRIMARY), LV_PART_MAIN);
+  lv_obj_set_style_text_color(loading_icon, lv_color_hex(current_theme().text_primary), LV_PART_MAIN);
   lv_obj_set_style_text_opa(loading_icon, LV_OPA_COVER, LV_PART_MAIN);
   lv_label_set_display_text(loading_icon, IMAGE_CARD_LOADING_ICON);
   apply_icon_width_compensation(loading_icon);
@@ -2384,7 +2533,7 @@ inline void image_card_open_modal(ImageCardCtx *ctx) {
     return;
   }
   if (ctx->label_font) lv_obj_set_style_text_font(loading_label, ctx->label_font, LV_PART_MAIN);
-  lv_obj_set_style_text_color(loading_label, lv_color_hex(DARK_TEXT_PRIMARY), LV_PART_MAIN);
+  lv_obj_set_style_text_color(loading_label, lv_color_hex(current_theme().text_primary), LV_PART_MAIN);
   lv_obj_set_style_text_opa(loading_label, LV_OPA_COVER, LV_PART_MAIN);
   lv_obj_set_style_text_align(loading_label, LV_TEXT_ALIGN_LEFT, LV_PART_MAIN);
   lv_label_set_long_mode(loading_label, LV_LABEL_LONG_DOT);
@@ -2412,6 +2561,11 @@ inline void image_card_open_modal(ImageCardCtx *ctx) {
 
 inline void image_card_handle_picture(ImageCardCtx *ctx, esphome::StringRef picture) {
   if (!ctx || !ctx->active || !ctx->image || image_card_pipeline_suspended()) return;
+  if (ctx->camera_entity_unavailable) {
+    image_card_show_camera_unavailable(ctx);
+    return;
+  }
+  ctx->next_picture_retry_ms = 0;
   std::string raw = string_ref_limited(picture, 4096);
   std::string base_url = image_card_base_url(ctx);
   std::string url = image_card_join_url(base_url, raw);
@@ -2421,9 +2575,7 @@ inline void image_card_handle_picture(ImageCardCtx *ctx, esphome::StringRef pict
       ESP_LOGD("image_card", "Waiting for Home Assistant base URL before loading %s",
                ctx->entity_id.c_str());
       image_card_log_diagnostics(ctx, "picture-empty-base-url");
-      image_card_hide(ctx);
-      image_card_set_loading_state(ctx, "Loading", true);
-      image_card_schedule_picture_retry(ctx, IMAGE_CARD_RETRY_INTERVAL_MS);
+      image_card_wait_for_picture(ctx);
       return;
     }
   }
@@ -2435,13 +2587,7 @@ inline void image_card_handle_picture(ImageCardCtx *ctx, esphome::StringRef pict
       return;
     }
     if (ctx->image_ready) return;
-    image_card_hide(ctx);
-    if (image_card_startup_retry_active(ctx)) {
-      ctx->next_picture_retry_ms = esphome::millis() + IMAGE_CARD_RETRY_INTERVAL_MS;
-      image_card_set_loading_state(ctx, "Loading", true);
-    } else {
-      image_card_set_loading_state(ctx, "Unavailable", true);
-    }
+    image_card_wait_for_picture(ctx);
     return;
   }
   if (!image_card_home_assistant_proxy_authed(url) &&
@@ -2449,11 +2595,23 @@ inline void image_card_handle_picture(ImageCardCtx *ctx, esphome::StringRef pict
     url = image_card_proxy_path_with_token(url, ctx->access_token);
   }
   if (!image_card_home_assistant_proxy_authed(url) &&
+      ctx->access_token_request_pending) {
+    if (!image_card_access_token_request_expired(ctx)) {
+      image_card_wait_for_picture(ctx);
+      return;
+    }
+    ESP_LOGW("image_card", "Timed out waiting for access token for %s",
+             ctx->entity_id.c_str());
+    ctx->access_token_request_pending = false;
+    ctx->access_token_request_started_ms = 0;
+  }
+  if (!image_card_home_assistant_proxy_authed(url) &&
       !ctx->access_token_request_pending) {
     const std::string entity_id = ctx->entity_id;
     const std::string retry_picture = raw;
     const uint32_t generation = ha_subscription_generation();
     ctx->access_token_request_pending = true;
+    ctx->access_token_request_started_ms = esphome::millis();
     bool requested = ha_read_retained_attribute(
       entity_id,
       std::string("access_token"),
@@ -2461,6 +2619,7 @@ inline void image_card_handle_picture(ImageCardCtx *ctx, esphome::StringRef pict
         [ctx, entity_id, retry_picture, generation](esphome::StringRef token_ref) {
           if (!image_card_context_current(ctx, entity_id, generation)) return;
           ctx->access_token_request_pending = false;
+          ctx->access_token_request_started_ms = 0;
           std::string token = string_ref_limited(token_ref, 512);
           if (!image_card_valid_access_token(token)) {
             ctx->access_token.clear();
@@ -2470,35 +2629,32 @@ inline void image_card_handle_picture(ImageCardCtx *ctx, esphome::StringRef pict
           }
           ctx->access_token = token;
           image_card_handle_picture(ctx, esphome::StringRef(retry_picture));
-        })
+        }),
+      ctx
     );
     if (requested) {
-      image_card_schedule_picture_retry(ctx, IMAGE_CARD_RETRY_INTERVAL_MS);
-      image_card_set_loading_state(ctx, "Loading", true);
+      image_card_wait_for_picture(ctx);
       return;
     }
     ctx->access_token_request_pending = false;
+    ctx->access_token_request_started_ms = 0;
   }
   if (!image_card_home_assistant_proxy_authed(url)) {
     ESP_LOGW("image_card", "Skipping unauthenticated Home Assistant image proxy for %s",
              ctx->entity_id.c_str());
     image_card_log_diagnostics(ctx, "picture-unauthenticated-proxy");
     if (ctx->image_ready) return;
-    image_card_hide(ctx);
-    if (image_card_startup_retry_active(ctx)) {
-      image_card_schedule_picture_retry(ctx, IMAGE_CARD_RETRY_INTERVAL_MS);
-      image_card_set_loading_state(ctx, "Loading", true);
-    } else {
-      image_card_set_loading_state(ctx, "Unavailable", true);
-    }
+    image_card_wait_for_picture(ctx);
     return;
   }
+  if (image_card_uses_rejected_camera_token(ctx, url)) return;
   if (espcontrol::artwork::artwork_picture_response_clears_retry(
         ctx->media_artwork, ctx->media_artwork_retry_mask)) {
     ctx->next_picture_retry_ms = 0;
   }
   uint32_t now = esphome::millis();
   bool source_changed = ctx->source_url != url;
+  const bool recovering_camera_auth = ctx->source_url.empty() && !ctx->rejected_camera_token.empty();
   const bool image_entity = ctx->entity_id.rfind("image.", 0) == 0;
   const bool dirty = image_entity && (image_card_modal_active_for(ctx)
       ? ctx->revision.modal_dirty() : ctx->revision.tile_dirty());
@@ -2520,6 +2676,7 @@ inline void image_card_handle_picture(ImageCardCtx *ctx, esphome::StringRef pict
   ctx->source_url = url;
   image_card_log_diagnostics(ctx, "picture-url-ready");
   if (image_card_modal_active_for(ctx)) {
+    if (recovering_camera_auth && image_card_camera_retry_blocked(ctx)) return;
     // Configured camera modes control repeated downloads; HA token/state events
     // may update credentials but must not defeat activity windows or rate limits.
     if (image_entity || ctx->explicit_picture_refresh ||
@@ -2821,7 +2978,7 @@ inline std::function<bool()> &image_card_page_visible() {
 
 inline bool image_card_context_visible_on_active_screen(ImageCardCtx *ctx) {
   if (!ctx || !ctx->active || !ctx->btn ||
-      lv_obj_has_flag(ctx->btn, LV_OBJ_FLAG_HIDDEN)) {
+      espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(ctx->btn)) {
     return false;
   }
   if (image_card_page_visible() && !image_card_page_visible()()) return false;
@@ -2892,6 +3049,10 @@ inline void image_card_refresh_camera_attributes(ImageCardCtx *ctx) {
 }
 
 inline void refresh_visible_camera_cards() {
+  if (espcontrol::pooled_application_selected()) {
+    if (auto* scene = espcontrol::application_scene_navigation()) scene->refresh_images(false);
+    return;
+  }
   if (!ha_api_connected()) return;
   if (image_card_pipeline_suspended()) return;
   ImageCardCtx *contexts = image_card_contexts();
@@ -2906,6 +3067,10 @@ inline void refresh_visible_camera_cards() {
 // pipeline must explicitly rebuild any image or media-artwork card that was
 // hidden while the dashboard was handed back to the camera.
 inline void refresh_visible_image_cards() {
+  if (espcontrol::pooled_application_selected()) {
+    if (auto* scene = espcontrol::application_scene_navigation()) scene->refresh_images(true);
+    return;
+  }
   if (!ha_api_connected() || image_card_pipeline_suspended()) return;
   ImageCardCtx *contexts = image_card_contexts();
   const uint32_t now = esphome::millis();
@@ -2924,6 +3089,10 @@ inline void refresh_visible_image_cards() {
 }
 
 inline void refresh_image_cards() {
+  if (espcontrol::pooled_application_selected()) {
+    if (auto* scene = espcontrol::application_scene_navigation()) scene->refresh_images(true);
+    return;
+  }
   if (!ha_api_connected()) return;
   if (image_card_pipeline_suspended()) return;
   ImageCardCtx *contexts = image_card_contexts();
@@ -2947,6 +3116,8 @@ inline void image_card_begin_refresh_schedule(ImageCardCtx *ctx) {
 }
 
 inline void image_card_refresh_due(std::function<bool()> page_visible = nullptr) {
+  // The selected scene pumps its own bounded visible-image policies.
+  if (espcontrol::pooled_application_selected()) return;
   if (page_visible) image_card_page_visible() = page_visible;
   ImageCardCtx *contexts = image_card_contexts();
   uint32_t now = esphome::millis();
@@ -2956,6 +3127,14 @@ inline void image_card_refresh_due(std::function<bool()> page_visible = nullptr)
     const bool connected = ha_api_state_connected();
     const bool visible = image_card_context_on_active_screen(ctx);
     const bool visible_modal = image_card_modal_active_for(ctx) && visible;
+    // Subpages retain their picture when inactive. A still whose playback data
+    // was discarded must reacquire the source even when HA's revision is unchanged.
+    // The image owns slot eligibility; this shared path also covers Media Cover Art.
+    if (connected && image_card_context_visible_on_active_screen(ctx) && ctx->image_ready && !ctx->download_active &&
+        ctx->next_download_retry_ms == 0 && !ctx->camera_entity_unavailable &&
+        ctx->image && ctx->image->animation_needs_reload()) {
+      image_card_request_source_url(ctx);
+    }
     const bool activity = ctx->refresh_schedule.mode == espcontrol::camera::RefreshMode::ACTIVITY;
     const bool periodic = ctx->refresh_schedule.mode == espcontrol::camera::RefreshMode::PERIODIC;
     const bool schedule_visible = visible_modal || ((activity || periodic) && visible);
@@ -3017,6 +3196,11 @@ inline void image_card_refresh_due(std::function<bool()> page_visible = nullptr)
 
 // The ESP32-S3 releases dashboard image memory while its camera screensaver owns the display.
 inline void image_card_suspend_pipeline() {
+  if (espcontrol::pooled_application_selected()) {
+    if (auto *scene = espcontrol::application_scene_navigation())
+      scene->display_takeover();
+    return;
+  }
   if (!image_card_constrained_memory_profile()) return;
   if (image_card_pipeline_suspended()) return;
   image_card_pipeline_suspended_state() = true;
@@ -3046,6 +3230,7 @@ inline void image_card_suspend_pipeline() {
     ctx->last_download_completed_ms = 0;
     ctx->access_token.clear();
     ctx->access_token_request_pending = false;
+    ctx->access_token_request_started_ms = 0;
     ctx->camera_refresh_pending = false;
     ctx->startup_download_errors = 0;
     ctx->pending_fallback_picture.clear();
@@ -3066,6 +3251,8 @@ inline void image_card_suspend_pipeline() {
 }
 
 inline void image_card_resume_pipeline() {
+  if (espcontrol::pooled_application_selected())
+    return;
   if (!image_card_pipeline_suspended()) return;
   image_card_pipeline_suspended_state() = false;
   ImageCardCtx *contexts = image_card_contexts();
@@ -3098,8 +3285,38 @@ inline void image_card_handle_activity_state(ImageCardCtx *ctx, const std::strin
   ctx->refresh_schedule.activate(esphome::millis());
 }
 
+inline void image_card_refresh_theme(uint32_t fit_background_color) {
+  if (espcontrol::pooled_application_selected()) {
+    if (auto* scene = espcontrol::application_scene_navigation()) scene->refresh_content();
+    return;
+  }
+  ImageCardCtx *contexts = image_card_contexts();
+  for (int i = 0; i < IMAGE_CARD_MAX_CONTEXTS; ++i) {
+    ImageCardCtx *ctx = &contexts[i];
+    if (!ctx->active || ctx->media_artwork || !ctx->modal_fit || !ctx->image ||
+        ctx->fit_background_color == fit_background_color) continue;
+    ctx->fit_background_color = fit_background_color;
+    ctx->image->set_fit_background_color(fit_background_color);
+    if (ctx->btn) lv_obj_set_style_bg_color(ctx->btn, lv_color_hex(fit_background_color), LV_PART_MAIN);
+    if (ctx->widget) lv_obj_invalidate(ctx->widget);
+    if (image_card_modal_active_for(ctx)) {
+      if (image_card_has_separate_modal_image(ctx))
+        ctx->modal_image->set_fit_background_color(fit_background_color);
+      if (image_card_modal_ui().image_widget) lv_obj_invalidate(image_card_modal_ui().image_widget);
+    }
+  }
+  // The expanded decoder is shared and can retain an image from an inactive
+  // subpage. Update that cache as well so reopening it uses the new palette.
+  ImageCardModalCache &cache = image_card_modal_cache();
+  if (cache.ready && cache.modal_fit && cache.image) {
+    cache.image->set_fit_background_color(fit_background_color);
+    cache.fit_background_color = fit_background_color;
+  }
+}
+
 inline bool image_card_bind_runtime(BtnSlot &s, const ParsedCfg &p,
                                     const GridConfig &cfg,
+                                    uint32_t fit_background_color,
                                     bool bind_click_handler = false) {
   lv_obj_t *widget = s.sensor_container
     ? static_cast<lv_obj_t *>(lv_obj_get_user_data(s.sensor_container))
@@ -3147,6 +3364,7 @@ inline bool image_card_bind_runtime(BtnSlot &s, const ParsedCfg &p,
   ctx->begin_display_takeover = cfg.begin_display_takeover;
   ctx->end_display_takeover = cfg.end_display_takeover;
   ctx->modal_fit = image_card_modal_fit_enabled(p);
+  ctx->fit_background_color = fit_background_color & 0xFFFFFF;
   ctx->refresh_schedule = {};
   ctx->scheduled_tile_request = false;
   ctx->activity_trigger = {};
@@ -3178,28 +3396,29 @@ inline bool image_card_bind_runtime(BtnSlot &s, const ParsedCfg &p,
   image_card_log_diagnostics(ctx, "bind-card");
   int cached_target_width = ctx->image->get_fixed_width();
   int cached_target_height = ctx->image->get_fixed_height();
-  image_card_apply_widget_geometry(ctx->btn, ctx->widget, ctx->image);
-  if (esphome::artwork_image::image_pipeline_cached_target_changed(
-        ctx->image_ready, cached_target_width, cached_target_height,
-        ctx->image->get_fixed_width(), ctx->image->get_fixed_height())) {
-    ctx->last_download_completed_ms = 0;
+  const auto cached_resize_mode = ctx->image->get_resize_mode();
+  const uint32_t cached_fit_background_color = ctx->image->get_fit_background_color();
+  image_card_apply_context_widget_geometry(ctx);
+  if (image_card_reset_cached_tile_if_changed(
+        ctx, cached_target_width, cached_target_height, cached_resize_mode,
+        cached_fit_background_color)) {
     image_card_log_diagnostics(ctx, "cached-tile-resize-refresh");
   }
   if (ctx->image_ready) {
     image_card_hide_loading(ctx);
     image_card_set_widget_source(ctx->widget, ctx->image);
-    lv_obj_clear_flag(ctx->widget, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->widget, false);
     lv_obj_move_background(ctx->widget);
   } else {
     image_card_set_loading_state(ctx, "Loading", true);
   }
   lv_obj_set_user_data(s.btn, ctx);
-  lv_obj_add_flag(s.btn, LV_OBJ_FLAG_CLICKABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(s.btn, true);
   if (bind_click_handler) {
-    lv_obj_add_event_cb(s.btn, [](lv_event_t *e) {
+    bind_navigation_button_action(s.btn, [](lv_event_t *e) {
       ImageCardCtx *ctx = static_cast<ImageCardCtx *>(lv_event_get_user_data(e));
       image_card_open_modal(ctx);
-    }, LV_EVENT_CLICKED, ctx);
+    }, ctx);
   }
 
   const std::string image_card_entity_id = p.entity;

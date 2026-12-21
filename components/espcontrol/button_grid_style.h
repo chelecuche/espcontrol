@@ -1,16 +1,16 @@
 #pragma once
 
-#include "display_color.h"
+// The user accent remains separate from the neutral runtime theme.
 
-// Shared UI colour tokens for device-side LVGL rendering.
-// Primary is user configurable; secondary and tertiary are fixed defaults.
+#include <string>
 
-constexpr uint32_t DEFAULT_PRIMARY_COLOR_RAW = 0xFF8C00;
-constexpr uint32_t DEFAULT_SECONDARY_COLOR_RAW = 0x313131;
-constexpr uint32_t DEFAULT_TERTIARY_COLOR_RAW = 0x212121;
+#include "theme_palette.h"
 
-// Lightweight glass card tokens. LVGL opacity and a one-pixel rim create a
-// translucent impression without blur or per-frame effects.
+constexpr uint32_t DEFAULT_ACCENT_COLOR_RAW = 0xFF8C00;
+constexpr uint32_t DEFAULT_ACCENT_COLOR = correct_display_color(DEFAULT_ACCENT_COLOR_RAW);
+constexpr uint32_t CARD_ACCENT_TEXT_COLOR = 0xFFFFFF;
+constexpr uint32_t CARD_CONTRAST_DARK_COLOR = theme_display_color(DARK_THEME.surface_secondary);
+
 constexpr uint32_t GLASS_CARD_INACTIVE_COLOR_RAW = 0x536273;
 constexpr uint32_t GLASS_CARD_BORDER_COLOR_RAW = 0xFFFFFF;
 constexpr uint8_t GLASS_CARD_INACTIVE_OPA = 42;
@@ -37,36 +37,19 @@ inline uint32_t glass_category_active_color(const std::string &type,
   return fallback;
 }
 
-constexpr uint32_t DEFAULT_SLIDER_COLOR = correct_display_color(DEFAULT_PRIMARY_COLOR_RAW);
-constexpr uint32_t DEFAULT_OFF_COLOR = correct_display_color(DEFAULT_SECONDARY_COLOR_RAW);
-constexpr uint32_t DEFAULT_TERTIARY_COLOR = correct_display_color(DEFAULT_TERTIARY_COLOR_RAW);
-
-constexpr uint32_t SECONDARY_GREY = DEFAULT_OFF_COLOR;
-constexpr uint32_t TERTIARY_GREY = DEFAULT_TERTIARY_COLOR;
-constexpr uint32_t DARK_TEXT_PRIMARY = 0xFFFFFF;
-constexpr uint32_t DARK_TEXT_INVERTED = 0x000000;
-constexpr uint32_t DARK_TEXT_MUTED = 0xB0B0B0;
-constexpr uint32_t DARK_TEXT_SOFT = DARK_TEXT_PRIMARY;
-constexpr uint32_t DARK_BORDER = SECONDARY_GREY;
-constexpr uint32_t DARK_CONTROL_NEUTRAL = SECONDARY_GREY;
-constexpr uint32_t DARK_OVERLAY = 0x000000;
-constexpr uint32_t DARK_TRACK_BACKGROUND = SECONDARY_GREY;
-
 constexpr uint32_t readable_text_color_for_bg(uint32_t bg_color) {
-  uint32_t red = (bg_color >> 16) & 0xFF;
-  uint32_t green = (bg_color >> 8) & 0xFF;
-  uint32_t blue = bg_color & 0xFF;
-  uint32_t brightness = (red * 299 + green * 587 + blue * 114) / 1000;
-  return brightness > 186 ? TERTIARY_GREY : DARK_TEXT_PRIMARY;
+  return display_text_color_for_bg(bg_color);
 }
 
-static_assert(readable_text_color_for_bg(0xFFFFFF) == TERTIARY_GREY,
+static_assert(readable_text_color_for_bg(0xFFFFFF) ==
+                  theme_display_color(DARK_THEME.surface_secondary),
               "light backgrounds need dark text");
-static_assert(readable_text_color_for_bg(0x000000) == DARK_TEXT_PRIMARY,
+static_assert(readable_text_color_for_bg(0x000000) ==
+                  DARK_THEME.text_primary,
               "dark backgrounds need light text");
 
 inline uint32_t &current_button_primary_color_ref() {
-  static uint32_t color = DEFAULT_SLIDER_COLOR;
+  static uint32_t color = DEFAULT_ACCENT_COLOR;
   return color;
 }
 
@@ -76,4 +59,25 @@ inline void set_current_button_primary_color(uint32_t color) {
 
 inline uint32_t current_button_primary_color() {
   return current_button_primary_color_ref();
+}
+
+// Card-specific values: the on color belongs to user configuration, while
+// neutral defaults are sampled from the active theme when a card is built.
+struct CardPalette {
+  bool has_on = false;
+  bool has_off = false;
+  bool has_sensor_color = false;
+  bool custom_background = false;
+  bool explicit_active_color = false;
+  uint32_t on_val = DEFAULT_ACCENT_COLOR;
+  uint32_t off_val = theme_display_color(current_theme().surface_card);
+  uint32_t sensor_val = theme_display_color(current_theme().surface_secondary);
+  uint32_t surface_sensor_val = theme_display_color(current_theme().surface_sensor);
+  uint32_t progress_val = DEFAULT_ACCENT_COLOR;
+};
+
+inline uint32_t card_slider_fill_color(const CardPalette &palette) {
+  if (palette.explicit_active_color) return palette.on_val;
+  return palette.custom_background ? card_slider_fill_color(palette.off_val)
+    : (palette.has_on ? palette.on_val : DEFAULT_ACCENT_COLOR);
 }

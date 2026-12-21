@@ -9,6 +9,9 @@ import type { ControlsFieldsFeature } from "../application/controls_fields";
 import { SUBPAGE_KIND_OPTION } from "../application/config_option_core";
 import {
     applySubpagePresetConfig,
+    CLIMATE_SUBPAGE_LABELS,
+    CLIMATE_SUBPAGE_NUMBERS,
+    subpageClimateDisplayMode,
     normalizeSubpageKind,
     normalizeSubpageOptions,
     subpageKind,
@@ -25,7 +28,7 @@ export function registerSubpageCardTypes(
 ): void {
     const { renderButtonSettings } = cardUi;
     const { cardSensorPreviewHtml, condField } = fields;
-    const { enterSubpage } = codec;
+    const { enterChildSubpage } = codec;
     const { subpageStateDisplayMode } = core;
     // Navigation folder: tap opens a nested grid screen with its own button layout
     var SUBPAGE_CARD_METADATA: any = {
@@ -122,7 +125,8 @@ export function registerSubpageCardTypes(
     };
     registry.register("subpage", {
         label: "Subpage",
-        allowInSubpage: false,
+        allowInSubpage: true,
+        isAvailable: () => codec.canCreateSubpage(),
         hideLabel: true,
         labelPlaceholder: "e.g. Lighting",
         cardMetadata: SUBPAGE_CARD_METADATA,
@@ -145,6 +149,7 @@ export function registerSubpageCardTypes(
                         applySubpagePresetConfig(button, true);
                         button.options = normalizeSubpageOptions(button.options, button.sensor, button.precision);
                         cardHelpers.saveField("options", button.options);
+                        cardHelpers.saveField("entity", button.entity || "");
                         cardHelpers.saveField("label", button.label || "");
                         cardHelpers.saveField("icon", button.icon || "Auto");
                         cardHelpers.saveField("icon_on", button.icon_on || "Auto");
@@ -155,12 +160,48 @@ export function registerSubpageCardTypes(
                     },
                 }),
             });
+            if (kind === "sensor") {
+                registry.definitions.sensor?.renderSettings?.(panel, b, slot, helpers, true);
+                appendEditSubpageButton(panel, slot);
+                return;
+            }
             if (subpagePresetDefaults(kind)) {
                 helpers.renderCardTextField(panel, b, helpers, SUBPAGE_CARD_METADATA.labelField);
                 helpers.renderCardIconPicker(panel, b, helpers, SUBPAGE_CARD_METADATA.icon);
                 helpers.renderCardEntityField(panel, b, helpers, {
                     entity: SUBPAGE_CARD_METADATA.presetEntity,
                 });
+                if (kind === "climate") {
+                    helpers.renderCardSegmentControl(panel, b, helpers, {
+                        label: "Icon & Temperatures",
+                        options: CLIMATE_SUBPAGE_NUMBERS,
+                        value: () => subpageClimateDisplayMode(b.options, "number_display"),
+                        onSelect: (_button: any, _helpers: any, value: string) => {
+                            b.options = setConfigOptionValue(b.options, "number_display", value);
+                            b.options = normalizeSubpageOptions(b.options, b.sensor, b.precision);
+                            helpers.saveField("options", b.options);
+                        },
+                    });
+                    const label = helpers.selectField("Label Display", helpers.idPrefix + "climate-label-display",
+                        CLIMATE_SUBPAGE_LABELS, subpageClimateDisplayMode(b.options, "label_display"),
+                        function (this: HTMLSelectElement) {
+                            b.options = setConfigOptionValue(b.options, "label_display", this.value);
+                            b.options = normalizeSubpageOptions(b.options, b.sensor, b.precision);
+                            helpers.saveField("options", b.options);
+                        });
+                    panel.appendChild(label.field);
+                }
+                if (kind === "cover") {
+                    helpers.renderCardSegmentControl(panel, b, helpers, {
+                        label: "Value Display",
+                        options: [["state", "State"], ["position", "Position (%)"]],
+                        value: () => b.precision === "position" ? "position" : "state",
+                        onSelect: (_button: any, _helpers: any, value: string) => {
+                            b.precision = value === "position" ? "position" : "";
+                            helpers.saveField("precision", b.precision);
+                        },
+                    });
+                }
                 appendEditSubpageButton(panel, slot);
                 return;
             }
@@ -197,7 +238,7 @@ export function registerSubpageCardTypes(
                 return showState && (mode === "numeric" || mode === "text");
             });
             function saveSensorEntity(this: any) {
-                sensorEntity = sensorInp.value;
+                sensorEntity = helpers.entityValue(sensorInp);
                 if (showState && mode !== "icon") {
                     b.sensor = sensorEntity;
                     helpers.saveField("sensor", b.sensor);
@@ -213,7 +254,7 @@ export function registerSubpageCardTypes(
                 }
             });
             function saveIconStateEntity(this: any) {
-                iconStateEntity = iconEntityInp.value;
+                iconStateEntity = helpers.entityValue(iconEntityInp);
                 if (showState && mode === "icon") {
                     b.entity = iconStateEntity;
                     helpers.saveField("entity", b.entity);
@@ -229,17 +270,7 @@ export function registerSubpageCardTypes(
                 }
             });
             var numericSection: any = condField();
-            var unitField: any = helpers.renderCardTextField(numericSection, b, helpers, SUBPAGE_CARD_METADATA.unitField);
-            var unitInp: any = unitField.input;
-            var precisionField: any = helpers.precisionField(helpers.idPrefix + "precision", mode === "numeric" ? (b.precision || "0") : "0", function (this: any) {
-                if (mode !== "numeric")
-                    return;
-                b.precision = this.value === "0" ? "" : this.value;
-                helpers.saveField("precision", b.precision);
-            });
-            var precisionSelect: any = precisionField.select;
-            numericSection.appendChild(precisionField.field);
-            helpers.renderCardLargeNumbersToggle(numericSection, b, helpers, SUBPAGE_CARD_METADATA);
+            const { unitInp, precisionSelect } = renderNumericFields(numericSection, b, helpers, () => mode === "numeric");
             sensorField.appendChild(numericSection);
             stateCond.appendChild(sensorField);
             panel.appendChild(stateCond);
@@ -321,7 +352,19 @@ export function registerSubpageCardTypes(
             appendEditSubpageButton(panel, slot);
         },
         renderPreview: function (this: any, b?: any, helpers?: any) {
-            var defaults: any = subpagePresetDefaults(subpageKind(b));
+            const kind = subpageKind(b);
+            if (kind === "sensor" || kind === "climate") {
+                const display = { ...b };
+                if (kind === "climate") {
+                    for (const field of ["number_display", "label_display"] as const)
+                        display.options = setConfigOptionValue(display.options, field, subpageClimateDisplayMode(b.options, field));
+                }
+                const preview: any = registry.definitions[kind]?.renderPreview?.(display, helpers);
+                if (preview) return { ...preview, labelHtml:
+                    '<span class="sp-btn-label-row">' + preview.labelHtml +
+                    '<span class="sp-subpage-badge mdi mdi-chevron-right"></span></span>' };
+            }
+            var defaults: any = subpagePresetDefaults(kind);
             var label: any = b.label || (defaults && defaults.label) || b.entity || "Configure";
             var mode: any = subpageStateDisplayMode(b);
             if (mode === "icon") {
@@ -346,6 +389,7 @@ export function registerSubpageCardTypes(
                 return {
                     iconHtml: '<span class="sp-btn-icon mdi mdi-' + iconName + '"></span>',
                     labelHtml: subpageBadgeLabelHtml(helpers, "State"),
+                    labelEditable: false,
                 };
             }
             return {
@@ -353,9 +397,24 @@ export function registerSubpageCardTypes(
             };
         },
         contextMenuItems: function (this: any, slot?: any, b?: any, helpers?: any) {
-            helpers.addCtxItem("cog", "Edit Subpage", function (this: any) { enterSubpage(slot); });
+            const parent = state.editingSubpage;
+            helpers.addCtxItem("cog", "Edit Subpage", function (this: any) { enterChildSubpage(parent, slot); });
         },
     });
+    function renderNumericFields(panel: HTMLElement, button: any, helpers: any, isNumeric: () => boolean,
+                                 zeroPrecision = "") {
+        const unitField = helpers.renderCardTextField(panel, button, helpers, SUBPAGE_CARD_METADATA.unitField);
+        const precisionField = helpers.precisionField(helpers.idPrefix + "precision",
+            isNumeric() ? (button.precision || "0") : "0", function (this: HTMLSelectElement) {
+                if (!isNumeric())
+                    return;
+                button.precision = this.value === "0" ? zeroPrecision : this.value;
+                helpers.saveField("precision", button.precision);
+            });
+        panel.appendChild(precisionField.field);
+        helpers.renderCardLargeNumbersToggle(panel, button, helpers, SUBPAGE_CARD_METADATA);
+        return { unitInp: unitField.input, precisionSelect: precisionField.select };
+    }
     function subpageBadgeLabelHtml(this: any, helpers?: any, label?: any) {
         return '<span class="sp-btn-label-row"><span class="sp-btn-label">' +
             helpers.escHtml(label) +
@@ -367,7 +426,8 @@ export function registerSubpageCardTypes(
         var configBtn: any = document.createElement("button");
         configBtn.className = "sp-action-btn sp-edit-subpage-btn";
         configBtn.textContent = "Edit Subpage";
-        configBtn.addEventListener("click", function (this: any) { selection.closeSettings(); enterSubpage(slot); });
+        const parent = state.editingSubpage;
+        configBtn.addEventListener("click", function (this: any) { selection.closeSettings(); enterChildSubpage(parent, slot); });
         panel.appendChild(configBtn);
     }
 }
