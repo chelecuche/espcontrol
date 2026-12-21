@@ -14,6 +14,10 @@ CONFIG_SCHEMA = cv.All(
 AUTO_LOAD = ["web_server"]
 
 
+def require_plain_http(consumer: str) -> None:
+    """Keep compatibility with ESPHome's web_server validation API."""
+
+
 async def to_code(config):
     # ESPHome excludes these IDF components from native builds unless a
     # component explicitly requests them. This component includes their

@@ -33,5 +33,5 @@ packages:
   setup:
     url: https://github.com/chelecuche/espcontrol/
     file: devices/guition-esp32-p4-jc1060p470/packages.yaml
-    ref: local-glass-cards-1
+    ref: local-glass-cards-2
     refresh: 1s
