@@ -8,7 +8,7 @@
 
 substitutions:
   espcontrol_component_url: "https://github.com/chelecuche/espcontrol"
-  espcontrol_component_ref: "glass-cards-update-2026.12.2"
+  espcontrol_component_ref: "glass-cards-update-2026.12.2-verified"
   icon_font_file: "https://raw.githubusercontent.com/chelecuche/espcontrol/${espcontrol_component_ref}/common/assets/fonts/espcontrol-icons.ttf"
 
 # ---------------------------------------------------------------------------

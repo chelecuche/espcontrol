@@ -9,7 +9,7 @@
 # Device identity
 # ---------------------------------------------------------------------------
 substitutions:
-  espcontrol_version: "glass-cards-update-2026.12.2"
+  espcontrol_version: "glass-cards-update-2026.12.2-verified"
   name: "your-device-name"
   friendly_name: "Your Device Name"
   # Set this to "ethernet" for the built-in wired Ethernet port.
