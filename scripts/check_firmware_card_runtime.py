@@ -245,8 +245,9 @@ def check_root(root: Path) -> list[str]:
             or "alarm_driver_setup_visual(s, p, context)" not in compact_grid
             or "alarm_driver_bind_main( s, p, context, alarm_environment)" not in compact_grid
             or "alarm_driver_bind_subpage( sub_slot, sb_cfg, context, alarm_environment)" not in compact_grid
-            or "card_palette_for_config(palette, p, display)" not in compact_grid
-            or "card_palette_for_config(palette, sb_cfg, display)" not in compact_grid
+            or "glass_card_palette(palette, p, display)" not in compact_grid
+            or "glass_card_palette(palette, sb_cfg, display)" not in compact_grid
+            or "apply_glass_card_style(s.btn, palette.on_val)" not in compact_grid
             or "bind_basic_sensor_card(s, p, context, card_palette, col_span)" not in compact_grid
             or "bind_basic_sensor_card(sub_slot, sb_cfg, context, card_palette, cs)" not in compact_grid
         ):

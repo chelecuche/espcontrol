@@ -190,6 +190,28 @@ inline CardPalette card_palette_for_config(const CardPalette &defaults,
   return palette;
 }
 
+inline CardPalette glass_card_palette(const CardPalette &defaults,
+                                      const ParsedCfg &config,
+                                      const DisplayProfile &display) {
+  CardPalette palette = card_palette_for_config(defaults, config, display);
+  if (!palette.custom_background) {
+    palette.has_off = true;
+    palette.off_val = display_correct_color(GLASS_CARD_INACTIVE_COLOR_RAW, display);
+    palette.has_sensor_color = true;
+    palette.sensor_val = palette.off_val;
+    palette.surface_sensor_val = palette.off_val;
+    palette.custom_background = true;
+  }
+  if (!palette.explicit_active_color) {
+    const uint32_t category = glass_category_active_color(config.type, config.entity, 0);
+    if (category != 0) {
+      palette.has_on = true;
+      palette.on_val = display_correct_color(category, display);
+    }
+  }
+  return palette;
+}
+
 inline bool apply_subpage_back_colors(lv_obj_t *button, const std::string &order,
                                       const DisplayProfile &display) {
   ParsedCfg config;
@@ -620,7 +642,7 @@ inline void setup_card_visual(BtnSlot &s, const ParsedCfg &p,
                               int row_span = 1,
                               int col_span = 1) {
   const DisplayProfile display = display_profile_from_grid_config(cfg);
-  const CardPalette palette = card_palette_for_config(default_palette, p, display);
+  const CardPalette palette = glass_card_palette(default_palette, p, display);
   const auto family = context.family;
   grid_prepare_timer_visual_reset(s.btn);
   grid_prepare_flights_visual_reset(s.btn);
@@ -646,6 +668,7 @@ inline void setup_card_visual(BtnSlot &s, const ParsedCfg &p,
   theme_set_content_background(s.btn, palette.custom_background);
   apply_button_colors(s.btn, palette.has_on, palette.on_val,
     palette.has_off, palette.off_val);
+  apply_glass_card_style(s.btn, palette.on_val);
   sync_card_checked_text_color(s.btn);
   apply_button_on_pattern(s.btn, p.options, palette.has_on, palette.on_val);
   apply_standard_sensor_number_style(s, display);
@@ -1274,7 +1297,7 @@ inline void grid_phase1(
 
     ParsedCfg p = parse_cfg(scfg);
     const auto context = card_runtime_context(p);
-    const bool custom_background = card_palette_for_config(palette, p, display).custom_background;
+    const bool custom_background = glass_card_palette(palette, p, display).custom_background;
     neutral_buttons[idx - 1] = context.family != espcontrol::cards::Family::IMAGE &&
         espcontrol::cards::media_driver_theme_owned_surface(context, p);
     sensor_surfaces[idx - 1] = grid_card_uses_sensor_surface(context, p, custom_background);
@@ -2101,7 +2124,7 @@ inline void grid_phase2(
 
     ParsedCfg p = parse_cfg(scfg);
     const auto context = card_runtime_context(p);
-    const CardPalette card_palette = card_palette_for_config(palette, p, display);
+    const CardPalette card_palette = glass_card_palette(palette, p, display);
     int row_span = order.row_span[idx - 1] > 0 ? order.row_span[idx - 1] : 1;
     int col_span = order.col_span[idx - 1] > 0 ? order.col_span[idx - 1] : 1;
     if (cfg.info_only && info_only_hidden_card_type(context)) continue;
@@ -2270,6 +2293,7 @@ inline void grid_phase2(
     apply_card_label_line_clamp(back_slot.text_lbl, cfg, sp_ord.back_row_span);
     configure_button_label_wrap(back_slot.text_lbl);
     const bool back_neutral_background = apply_subpage_back_colors(back_btn, sp_order_str, display);
+    apply_glass_card_style(back_btn, current_button_primary_color());
 
     bind_navigation_button_action(back_btn, [](lv_event_t *e) {
       lv_scr_load_anim((lv_obj_t *)lv_event_get_user_data(e), LV_SCR_LOAD_ANIM_NONE, 0, 0, false);
@@ -2314,7 +2338,7 @@ inline void grid_phase2(
       ParsedCfg sb_cfg = parsed_cfg_from_subpage_btn(sb);
       const auto context = card_runtime_context(
           sb_cfg, espcontrol::cards::Surface::SUBPAGE);
-      const CardPalette card_palette = card_palette_for_config(palette, sb_cfg, display);
+      const CardPalette card_palette = glass_card_palette(palette, sb_cfg, display);
       int col, row;
       if (sp_ord.has_back_token) { col = gp % COLS; row = gp / COLS; }
       else { int op = gp + 1; col = op % COLS; row = op / COLS; }

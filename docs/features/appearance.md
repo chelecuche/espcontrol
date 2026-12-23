@@ -9,6 +9,8 @@ Open **Screen > Appearance** on your [device setup page](/features/setup). Use t
 
 Changes are saved on the panel and included in [backups](/settings/system#backup). Check the physical screen after making changes.
 
+This build also keeps its lightweight glass-card treatment: inactive tiles use a translucent slate tint and fine light rim; active lights, access cards, climate, and media use amber, red, blue, and green accents. Explicit per-card colours remain in control; the treatment uses opacity and a one-pixel border, without blur or animation.
+
 For one card's label or icon, open **Layout**, select the card, and choose **Edit** on your [device setup page](/features/setup). For brightness or orientation, open [Display](/settings/display).
 
 ## Active Colour
